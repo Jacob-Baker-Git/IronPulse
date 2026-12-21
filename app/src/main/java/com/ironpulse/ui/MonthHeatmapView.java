@@ -26,7 +26,7 @@ public class MonthHeatmapView extends View {
 
     private int bgColor   = 0xFF151A22;
     private int textCol   = 0xFF6B7686;
-    private static final int COL_COMPLETE = 0xFF3EE08F;
+    private final int completeColour = getContext().getColor(com.ironpulse.R.color.accent);
     private static final int COL_MISSED   = 0x66E5484D;
     private static final int COL_REST     = 0x33128E8A;
     private static final int COL_PLANNED  = 0x26888888;
@@ -107,7 +107,7 @@ public class MonthHeatmapView extends View {
 
             int st = day - 1 < statuses.length ? statuses[day - 1] : EMPTY;
             switch (st) {
-                case COMPLETE: cellPaint.setColor(COL_COMPLETE); break;
+                case COMPLETE: cellPaint.setColor(completeColour); break;
                 case MISSED:   cellPaint.setColor(COL_MISSED);   break;
                 case REST:     cellPaint.setColor(COL_REST);     break;
                 case PLANNED:  cellPaint.setColor(COL_PLANNED);  break;

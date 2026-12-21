@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "beginner-strength",
+  "name": "Beginner Strength",
+  "author": "OpenSource Gyms",
+  "version": "1.0",
+  "description": "Two full-body days to alternate, plus some simple foods. Change the weights to suit you.",
+  "labels": { "today": "Train", "food": "Fuel" },
+  "workouts": [
+    {
+      "name": "Beginner – Day A",
+      "exercises": [
+        { "name": "Squat", "weightKg": 40, "sets": 3, "reps": 5, "restSeconds": 180 },
+        { "name": "Bench Press", "weightKg": 30, "sets": 3, "reps": 5, "restSeconds": 180 },
+        { "name": "Barbell Row", "weightKg": 30, "sets": 3, "reps": 8, "restSeconds": 120 },
+        { "name": "Plank", "weightKg": 0, "sets": 3, "reps": 30, "restSeconds": 60 }
+      ]
+    },
+    {
+      "name": "Beginner – Day B",
+      "exercises": [
+        { "name": "Deadlift", "weightKg": 50, "sets": 2, "reps": 5, "restSeconds": 240 },
+        { "name": "Overhead Press", "weightKg": 20, "sets": 3, "reps": 5, "restSeconds": 180 },
+        { "name": "Lat Pulldown", "weightKg": 35, "sets": 3, "reps": 10, "restSeconds": 90 },
+        { "name": "Leg Curl", "weightKg": 25, "sets": 3, "reps": 12, "restSeconds": 60 }
+      ]
+    }
+  ],
+  "foods": [
+    { "name": "Greek yoghurt (170 g)", "cals": 100, "protein": 17, "carbs": 6, "fats": 1 },
+    { "name": "Peanut butter (2 tbsp)", "cals": 190, "protein": 7, "carbs": 7, "fats": 16 }
+  ]
+}

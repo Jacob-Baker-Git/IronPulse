@@ -1,6 +1,10 @@
-# IronPulse
+# OpenSource Gyms
 
-A native Android workout, nutrition and body tracker written in Java. Plan a
+_Formerly IronPulse._
+
+A free Android workout, nutrition and body tracker that you can change with
+**mods**: small files that add colours, tab names, workouts and foods. A website
+for sharing them is planned. Written in Java. Plan a
 weekly training split, log sets against it, track personal records, cardio,
 macros and body weight — and get the whole thing scored back at you.
 
@@ -17,6 +21,7 @@ themselves, or through Android's own system backup if the user has it turned on.
 - **Progress** — history charts (training volume or estimated 1RM), a month heatmap, personal records, and a body-weight trend against a goal
 - **Macros** — daily targets, quick-add foods, a macro preset calculator and a 30-day calories-vs-goal chart
 - **Plate calculator** — per-side breakdown for a given bar and target weight, in kg or lb
+- **Mods** — add, switch on and off, and share them; see [docs/MODS.md](docs/MODS.md) and the examples in [`mods/`](mods)
 - **Awards** — 11 achievements derived from your existing data, with unlock dates that persist even if the streak later breaks
 - **Home-screen widget** — current streak and today's progress
 - **Backup & restore** — export every data file as a zip, import it back
@@ -26,23 +31,23 @@ themselves, or through Android's own system backup if the user has it turned on.
 Java 17 · Android Gradle Plugin 8.2.2 · compileSdk/targetSdk 36 · minSdk 26
 Material Components 1.11 · RecyclerView · Gson 2.10.1 · JUnit 4.13.2
 
-No dependency injection framework, no charting library, no Room. 40 classes,
-~5,500 lines.
+No dependency injection framework, no charting library, no Room. 44 classes,
+~6,000 lines.
 
 ## Architecture
 
 ```
 com.ironpulse
   data/      AppRepository (singleton, Gson persistence), StreakCalculator,
-             TrainingLog, Achievements, Units, LocalDate/DayOfWeek type adapters
-  model/     ExerciseData, SetLog, BodyWeightEntry, CardioEntry, RecordData, Food
+             TrainingLog, ModFile, Achievements, Units, LocalDate/DayOfWeek type adapters
+  model/     ExerciseData, SetLog, BodyWeightEntry, CardioEntry, RecordData, Food, Mod
   notify/    reminders, rest timer, quick-log action, boot receiver
   ui/        MainActivity + custom bottom bar, feature pages, 4 custom Canvas views
   widget/    WorkoutWidgetProvider
 ```
 
 `AppRepository` is the single source of truth: one singleton holding every list
-in memory, persisted to 12 JSON files through Gson on a single-thread executor.
+in memory, persisted to 13 JSON files through Gson on a single-thread executor.
 `LocalDate` and `DayOfWeek` need custom type adapters because Gson has no
 built-in support for `java.time`.
 
@@ -52,7 +57,7 @@ order, saved in `prefs.json`) and the rest stay one tap away on the ••• pa
 (`AllFeaturesFragment`), which also leads to Settings. Android's
 `BottomNavigationView` caps at five items, hence the custom bar. `MoreFragment`
 hosts one page class at a time (`PRsTab`, `MacrosTab`, `AssessmentTab`,
-`AwardsTab`, `SettingsTab`). Each screen has one filled action; rarer actions sit
+`AwardsTab`, `SettingsTab`, `ModsTab`). Each screen has one filled action; rarer actions sit
 behind ⋮ or a long-press (`Dialogs.longPressEditDelete`).
 
 ## Key technical decisions
@@ -93,6 +98,12 @@ the app is alive; `BootReceiver` re-registers alarms after a restart. The rest
 notification carries a "Log set" action that repeats the last set and chains the
 next rest without opening the app, and the exercise screen recounts on resume.
 
+**Mods are data, not code.** They come from strangers, so `ModFile` checks every
+value before the app uses it, including that text stays readable: a mod that hid
+the text would also hide the switch that turns it off. Mods arrive as files the
+user picks, so the app still needs no network permission. Themes replace colour
+resources at runtime (`ModTheme`), which needs Android 11.
+
 ## Testing
 
 JUnit tests, run on the JVM with no emulator:
@@ -105,7 +116,7 @@ They cover the streak rules (rest-day skips, the six-skip cap, the
 potential-streak invariant), that editing or deleting a plan leaves past days
 alone, correcting logged sets and the PRs they set, `ExerciseData` parsing and the migration from the
 legacy `"3x10"` sets string to canonical integers, and unit-conversion
-round-trips. These are the parts where a silent regression would corrupt stored
+round-trips, and mod files (bad input, and that the examples in `mods/` load). These are the parts where a silent regression would corrupt stored
 data or quietly show the wrong number — the UI is verified by hand.
 
 ## Building

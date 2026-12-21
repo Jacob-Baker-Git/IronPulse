@@ -1,4 +1,7 @@
-# IronPulse — notes for Claude
+# OpenSource Gyms (formerly IronPulse) — notes for Claude
+
+Vision: a free, open-source app anyone can change with mods, plus a website (not
+built yet) to upload and download them.
 
 Native Android workout/food/body tracker in Java. No network permission, no
 accounts, no third-party SDKs: keep it that way. README.md has the architecture.
@@ -28,6 +31,13 @@ accounts, no third-party SDKs: keep it that way. README.md has the architecture.
 - Put logic in `data/` classes without Android imports (`TrainingLog`,
   `StreakCalculator`, `SplitCheck`) and unit-test it.
 - A new data file needs entries in both `DATA_FILES` and `typeOf()` in `AppRepository`.
+- Mods are untrusted data, never code. `ModFile.check()` must cover every new field.
+  `Mod` field names are the public file format (docs/MODS.md): don't rename them.
+- `ModTheme` uses Material's non-public `ColorResourcesOverride`: re-check themes
+  when the Material version changes. Draw with colour resources, not hex values.
+- Only the visible name changed. Package, applicationId, FileProvider authority and
+  theme names are still `ironpulse`; a new applicationId would be a separate app
+  to phones and orphan existing data.
 - "|" is a field separator in completed.json and custom templates.
 
 ## Status
@@ -35,5 +45,10 @@ accounts, no third-party SDKs: keep it that way. README.md has the architecture.
 - PR #2: split detection, goal hint, chart hint.
 - Not on Google Play yet. The upload key in old git history is public: create a
   new one before the first release, never use the old one, never commit the new one.
-- Next: the owner has their own feature ideas; ask for them. Suggested, not agreed:
+- Rebrand + mods: branch `rebrand/open-source-mods`.
+- Not decided: the licence (there is no LICENSE file yet), the repo name, and the
+  applicationId, which can't change after the first Play release.
+- Screenshots: Robolectric can't do the in-memory file or theme refresh behind mod themes,
+  so it shows the normal colours. That's the simulator, not a bug. Try themes on a phone.
+- Next: the mod website. The owner may also have other feature ideas. Suggested, not agreed:
   progression suggestions ("you hit 3×8 at 60 kg last time, try 62.5").

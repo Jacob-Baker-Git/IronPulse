@@ -42,7 +42,7 @@ public class ExerciseDetailActivity extends AppCompatActivity {
     protected void onCreate(Bundle state) {
         // Match the user's theme choice (MainActivity does the same)
         repo = AppRepository.get(this);
-        setTheme(repo.darkMode ? R.style.Theme_IronPulse : R.style.Theme_IronPulse_Light);
+        ModTheme.apply(this, repo);
         super.onCreate(state);
         setContentView(R.layout.activity_exercise_detail);
 

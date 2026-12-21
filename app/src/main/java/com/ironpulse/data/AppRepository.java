@@ -14,7 +14,7 @@ public class AppRepository {
     public static final String[] DATA_FILES = {
             "exercises.json","body.json","records.json","cardio.json","setlogs.json",
             "rest_days.json","custom_splits.json","completed.json","foods.json",
-            "foodlog.json","prefs.json","achievements.json"};
+            "foodlog.json","prefs.json","achievements.json","mods.json"};
 
     private static Type typeOf(String file) {
         switch (file) {
@@ -30,6 +30,7 @@ public class AppRepository {
             case "foods.json": return new TypeToken<List<Food>>(){}.getType();
             case "foodlog.json": return new TypeToken<Map<String,List<Food>>>(){}.getType();
             case "prefs.json": return new TypeToken<Map<String,Object>>(){}.getType();
+            case "mods.json": return new TypeToken<List<Mod>>(){}.getType();
             default: throw new IllegalArgumentException(file);
         }
     }
@@ -68,6 +69,8 @@ public class AppRepository {
     public final Map<LocalDate, List<Food>> foodLog = new HashMap<>();
     /** User-saved foods/meals shown as quick-add chips. */
     public final List<Food> savedFoods = new ArrayList<>();
+    /** Installed mods, on or off. Where two clash, the later one wins (see {@link ModFile}). */
+    public final List<Mod> mods = new ArrayList<>();
     public double heightCm = 0;
     /** Body-weight goal tracking. startWeightKg is the anchor entered in the macro calculator. */
     public double startWeightKg = 0;
@@ -259,6 +262,7 @@ public class AppRepository {
         final Map<String,List<Food>> foodLogSnap = new HashMap<>();
         for (Map.Entry<LocalDate,List<Food>> e : foodLog.entrySet())
             foodLogSnap.put(e.getKey().toString(), new ArrayList<>(e.getValue()));
+        final List<Mod> modsSnap = new ArrayList<>(mods);
         final Map<String,Object> prefsSnap = new HashMap<>();
         prefsSnap.put("macroGoals", macroGoals.clone());
         prefsSnap.put("macroActual", macroActual.clone());
@@ -286,6 +290,7 @@ public class AppRepository {
             saveJson("foods.json", foodsSnap);
             saveJson("foodlog.json", foodLogSnap);
             saveJson("prefs.json", prefsSnap);
+            saveJson("mods.json", modsSnap);
         });
         // Data just changed — keep any launcher widgets in sync. Main thread: the
         // widget reads the live lists, which only the UI thread mutates.
@@ -336,6 +341,9 @@ public class AppRepository {
         if (fl!=null) for (Map.Entry<String,List<Food>> e:fl.entrySet()) {
             try { foodLog.put(LocalDate.parse(e.getKey()), new ArrayList<>(e.getValue())); } catch(Exception ignored){}
         }
+        List<Mod> md=loadJson("mods.json");
+        // Checked again: a restored backup could hold a mod that never went through the Mods page
+        if (md!=null) for (Mod m:md) { try { ModFile.check(m); mods.add(m); } catch (ModFile.BadMod ignored) {} }
         Map<String,Object> prefs=loadJson("prefs.json");
         if (prefs!=null) {
             Object h=prefs.get("heightCm"); if (h instanceof Number) heightCm=((Number)h).doubleValue();
@@ -390,7 +398,7 @@ public class AppRepository {
         awaitPendingSaves();
         exercises.clear(); completed.clear(); bodyEntries.clear();
         records.clear(); cardio.clear(); setLogs.clear(); restDays.clear(); customSplits.clear();
-        foodLog.clear(); savedFoods.clear(); achievements.clear();
+        foodLog.clear(); savedFoods.clear(); mods.clear(); achievements.clear();
         Arrays.fill(macroGoals,""); Arrays.fill(macroActual,"");
         heightCm = 0; startWeightKg = 0; goalWeightKg = 0;
         gender = ""; // re-asked on next launch
@@ -414,7 +422,7 @@ public class AppRepository {
 
     private <T> void saveJson(String filename, T data) {
         String json = gson.toJson(data);
-        if (json.equals(lastWritten.get(filename))) return; // most saves change one file of twelve
+        if (json.equals(lastWritten.get(filename))) return; // most saves change one file of thirteen
         // Write to a temp file, flush it to disk, then rename, so neither a crash
         // nor a power cut mid-write can lose the existing data file.
         File target=new File(context.getFilesDir(),filename);

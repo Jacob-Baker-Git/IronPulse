@@ -98,7 +98,7 @@ public class AllFeaturesFragment extends Fragment {
         icon.setImageTintList(ColorStateList.valueOf(themeColor(R.attr.colorTextPrimary)));
         body.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
         TextView label = new TextView(requireContext());
-        label.setText(f != null ? f.label : "Settings");
+        label.setText(f != null ? Features.label(repo, f) : "Settings");
         label.setTextColor(themeColor(R.attr.colorTextPrimary));
         label.setTextSize(15);
         label.setPadding(f != null ? 0 : dp(12), f != null ? dp(8) : 0, 0, 0);
@@ -113,7 +113,7 @@ public class AllFeaturesFragment extends Fragment {
             star.setImageTintList(ColorStateList.valueOf(pinned
                     ? requireContext().getColor(R.color.accent) : themeColor(R.attr.colorTextMuted)));
             star.setPadding(dp(6), dp(6), dp(6), dp(6));
-            star.setContentDescription(pinned ? "Remove " + f.label + " from bar" : "Add " + f.label + " to bar");
+            star.setContentDescription(pinned ? "Remove " + Features.label(repo, f) + " from bar" : "Add " + Features.label(repo, f) + " to bar");
             star.setOnClickListener(v -> {
                 if (pinned) repo.navBar.remove(f.id); else repo.navBar.add(f.id);
                 repo.saveAsync();

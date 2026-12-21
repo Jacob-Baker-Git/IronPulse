@@ -56,7 +56,7 @@ public class HistoryChartView extends View {
     }
 
     private void init() {
-        barPaint.setColor(0xFF3EE08F);
+        barPaint.setColor(getContext().getColor(com.ironpulse.R.color.accent));
         goldPaint.setColor(0xFFFFB937);
         textPaint.setTextAlign(Paint.Align.CENTER);
         axisPaint.setTextAlign(Paint.Align.RIGHT);
@@ -220,7 +220,7 @@ public class HistoryChartView extends View {
             float thumbW = Math.max(chartW * frac, 28f);
             float ms = maxScroll();
             float thumbX = padL + (chartW - thumbW) * (ms <= 0 ? 0 : scrollPx / ms);
-            gridPaint.setColor(0xFF3EE08F);
+            gridPaint.setColor(getContext().getColor(com.ironpulse.R.color.accent));
             canvas.drawRoundRect(r(thumbX, trackY, thumbX + thumbW, trackY + trackH), trackH / 2, trackH / 2, gridPaint);
             gridPaint.setStyle(Paint.Style.STROKE);
 

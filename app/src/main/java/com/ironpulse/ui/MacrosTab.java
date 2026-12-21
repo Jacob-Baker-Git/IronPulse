@@ -93,6 +93,7 @@ class MacrosTab {
         custom.setOnClickListener(x -> showAddFoodDialog(c));
         chipRow.addView(custom);
         for (Food f : host.repo.savedFoods) chipRow.addView(foodChip(f, true));
+        for (Food f : com.ironpulse.data.ModFile.foods(host.repo.mods)) chipRow.addView(foodChip(f, false));
         for (Food f : PRESET_FOODS) chipRow.addView(foodChip(f, false));
         hsv.addView(chipRow);
         c.addView(hsv);

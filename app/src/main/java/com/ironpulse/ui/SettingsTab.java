@@ -86,7 +86,7 @@ class SettingsTab {
                 host.importPicker.launch(new String[]{"application/zip", "application/octet-stream"}));
         TextView clear = linkRow(c, "Clear all data", "", () -> new AlertDialog.Builder(host.requireContext())
             .setTitle("Clear All Data")
-            .setMessage("Are you sure? This will permanently delete ALL your workout, body, cardio, and PR data.")
+            .setMessage("Are you sure? This will permanently delete ALL your workout, body, cardio, and PR data, and remove your mods.")
             .setPositiveButton("Yes, delete everything", (d, w) ->
                 new AlertDialog.Builder(host.requireContext())
                     .setTitle("Final Confirmation")
@@ -173,7 +173,7 @@ class SettingsTab {
                 ImageView ic = icon(f.icon, host.themeColor(R.attr.colorTextPrimary));
                 ((LinearLayout.LayoutParams) ic.getLayoutParams()).leftMargin = host.dp(14);
                 r.addView(ic);
-                TextView l = label(f.label);
+                TextView l = label(Features.label(host.repo, f));
                 l.setPadding(host.dp(12), 0, 0, 0);
                 r.addView(l);
                 Switch s = new Switch(host.requireContext());

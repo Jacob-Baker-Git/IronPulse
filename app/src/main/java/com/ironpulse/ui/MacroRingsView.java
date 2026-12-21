@@ -11,7 +11,7 @@ import android.view.View;
 public class MacroRingsView extends View {
     private static final String[] LABELS = {"Calories", "Protein", "Carbs", "Fats"};
     private static final String[] UNITS  = {"kcal", "g", "g", "g"};
-    private final int[] ringColors = {0xFF3EE08F, 0xFF1E64C8, 0xFFC8A014, 0xFF963CC0};
+    private final int[] ringColors = {getContext().getColor(com.ironpulse.R.color.accent), 0xFF1E64C8, 0xFFC8A014, 0xFF963CC0};
     private static final int OVER = 0xFFE5484D;
 
     private final double[] consumed = new double[4];

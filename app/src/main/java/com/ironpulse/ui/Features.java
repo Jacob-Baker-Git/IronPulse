@@ -2,6 +2,8 @@ package com.ironpulse.ui;
 
 import androidx.fragment.app.Fragment;
 import com.ironpulse.R;
+import com.ironpulse.data.AppRepository;
+import com.ironpulse.data.ModFile;
 import java.util.Arrays;
 import java.util.List;
 
@@ -26,7 +28,8 @@ final class Features {
             new Feature("cardio",   "Cardio",          R.drawable.ic_cardio),
             new Feature("prs",      "PRs",             R.drawable.ic_prs),
             new Feature("awards",   "Awards",          R.drawable.ic_awards),
-            new Feature("check",    "Programme check", R.drawable.ic_check));
+            new Feature("check",    "Programme check", R.drawable.ic_check),
+            new Feature("mods",     "Mods",            R.drawable.ic_mods));
 
     private Features() {}
 
@@ -34,6 +37,9 @@ final class Features {
         for (Feature f : ALL) if (f.id.equals(id)) return f;
         return null;
     }
+
+    /** The feature's name, unless a mod has renamed it. */
+    static String label(AppRepository repo, Feature f) { return ModFile.label(repo.mods, f.id, f.label); }
 
     static Fragment create(String id) {
         switch (id) {
@@ -45,6 +51,7 @@ final class Features {
             case "prs":      return MoreFragment.page(MoreFragment.PRS);
             case "awards":   return MoreFragment.page(MoreFragment.AWARDS);
             case "check":    return MoreFragment.page(MoreFragment.CHECK);
+            case "mods":     return MoreFragment.page(MoreFragment.MODS);
             case SETTINGS_ID: return MoreFragment.page(MoreFragment.SETTINGS);
             default:         return new AllFeaturesFragment();
         }

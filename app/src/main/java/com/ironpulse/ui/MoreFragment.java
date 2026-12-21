@@ -13,13 +13,13 @@ import java.util.*;
 
 /**
  * Hosts ONE of the page classes (PRs / Food / Programme check / Awards /
- * Settings), picked by argument. Each page builds its own UI in its own class;
+ * Settings / Mods), picked by argument. Each page builds its own UI in its own class;
  * this fragment owns the title, the shared view helpers, the FAB, and backup
  * import/export plumbing.
  */
 public class MoreFragment extends Fragment {
-    static final int PRS = 0, FOOD = 1, CHECK = 2, AWARDS = 3, SETTINGS = 4;
-    private static final String[] TITLES = {"PRs", "Food", "Programme check", "Awards", "Settings"};
+    static final int PRS = 0, FOOD = 1, CHECK = 2, AWARDS = 3, SETTINGS = 4, MODS = 5;
+    private static final String[] TITLES = {"PRs", "Food", "Programme check", "Awards", "Settings", "Mods"};
 
     AppRepository repo;
     private int tab;
@@ -31,11 +31,17 @@ public class MoreFragment extends Fragment {
     private AssessmentTab assessmentTab;
     private AwardsTab awardsTab;
     private SettingsTab settingsTab;
+    private ModsTab modsTab;
 
     /** SAF picker for restoring a backup zip. */
     final androidx.activity.result.ActivityResultLauncher<String[]> importPicker =
         registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
             uri -> { if (uri != null) confirmImport(uri); });
+
+    /** SAF picker for a mod file. */
+    final androidx.activity.result.ActivityResultLauncher<String[]> modPicker =
+        registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+            uri -> { if (uri != null) modsTab.add(uri); });
 
     /** POST_NOTIFICATIONS prompt when enabling workout reminders (API 33+). */
     final androidx.activity.result.ActivityResultLauncher<String> notifPermission =
@@ -59,6 +65,7 @@ public class MoreFragment extends Fragment {
         assessmentTab = new AssessmentTab(this);
         awardsTab     = new AwardsTab(this);
         settingsTab   = new SettingsTab(this);
+        modsTab       = new ModsTab(this);
 
         View root = inf.inflate(R.layout.fragment_more, p, false);
         LinearLayout content = root.findViewById(R.id.more_content);
@@ -83,6 +90,7 @@ public class MoreFragment extends Fragment {
             case 2: assessmentTab.build(c); break;
             case 3: awardsTab.build(c); break;
             case 4: settingsTab.build(c); break;
+            case 5: modsTab.build(c); break;
         }
         updateFab();
     }
@@ -98,7 +106,7 @@ public class MoreFragment extends Fragment {
     void exportData() {
         try {
             java.io.File zip = new java.io.File(requireContext().getCacheDir(),
-                    "ironpulse-backup-" + LocalDate.now() + ".zip");
+                    "opensource-gyms-backup-" + LocalDate.now() + ".zip");
             int added = 0;
             try (java.util.zip.ZipOutputStream zos =
                          new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip))) {
@@ -118,16 +126,21 @@ public class MoreFragment extends Fragment {
                 Toast.makeText(requireContext(), "Nothing to export yet", Toast.LENGTH_SHORT).show();
                 return;
             }
-            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
-                    requireContext(), "com.ironpulse.fileprovider", zip);
-            android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
-                    .setType("application/zip")
-                    .putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(android.content.Intent.createChooser(send, "Export IronPulse data"));
+            shareFile(zip, "application/zip", "Export OpenSource Gyms data");
         } catch (Exception e) {
             Toast.makeText(requireContext(), "Export failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** Hands a file from the cache dir to the share sheet. */
+    void shareFile(java.io.File file, String mime, String title) {
+        android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                requireContext(), "com.ironpulse.fileprovider", file);
+        android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
+                .setType(mime)
+                .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(android.content.Intent.createChooser(send, title));
     }
 
     private void confirmImport(android.net.Uri uri) {
@@ -162,12 +175,12 @@ public class MoreFragment extends Fragment {
             }
         } catch (Exception ex) {
             deleteDir(stage);
-            Toast.makeText(requireContext(), "Import failed — not a valid IronPulse backup", Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), "Import failed — not a valid backup", Toast.LENGTH_LONG).show();
             return;
         }
         if (restored.isEmpty()) {
             deleteDir(stage);
-            Toast.makeText(requireContext(), "No IronPulse data found in that file", Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), "No OpenSource Gyms data found in that file", Toast.LENGTH_LONG).show();
             return;
         }
         // Let queued saves from the current data finish so none lands on top of the import

@@ -63,12 +63,15 @@ public class WeightChartView extends View {
 
     private final Paint goalPaint  = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    private int accent;
+
     private void init() {
-        linePaint.setColor(0xFF3EE08F); linePaint.setStrokeWidth(2.5f * d);
+        accent = getContext().getColor(com.ironpulse.R.color.accent);
+        linePaint.setColor(accent); linePaint.setStrokeWidth(2.5f * d);
         linePaint.setStyle(Paint.Style.STROKE); linePaint.setStrokeJoin(Paint.Join.ROUND);
         linePaint.setStrokeCap(Paint.Cap.ROUND);
         fillPaint.setStyle(Paint.Style.FILL);
-        dotPaint.setColor(0xFF3EE08F); dotPaint.setStyle(Paint.Style.FILL);
+        dotPaint.setColor(accent); dotPaint.setStyle(Paint.Style.FILL);
         dotRing.setColor(0xFF151A22); dotRing.setStyle(Paint.Style.FILL);
         labelPaint.setTextAlign(Paint.Align.CENTER); labelPaint.setTextSize(12 * d);
         axisPaint.setTextAlign(Paint.Align.RIGHT); axisPaint.setTextSize(11 * d);
@@ -209,7 +212,7 @@ public class WeightChartView extends View {
         if (fillShader == null || shaderTop != padT || shaderBot != padT + chartH) {
             shaderTop = padT; shaderBot = padT + chartH;
             fillShader = new LinearGradient(0, shaderTop, 0, shaderBot,
-                    0x443EE08F, 0x003EE08F, Shader.TileMode.CLAMP);
+                    accent & 0x00FFFFFF | 0x44000000, accent & 0x00FFFFFF, Shader.TileMode.CLAMP);
         }
         fillPaint.setShader(fillShader);
         canvas.drawPath(fillPath, fillPaint);
@@ -243,7 +246,7 @@ public class WeightChartView extends View {
         double diff = Units.toDisplay(data.get(lv).getWeightKg() - data.get(fv).getWeightKg());
         String trend = diff > 0.05 ? String.format(java.util.Locale.US, "▲ +%.1f %s", diff, Units.unit())
                      : diff < -0.05 ? String.format(java.util.Locale.US, "▼ %.1f %s", diff, Units.unit()) : "→ stable";
-        trendPaint.setColor(diff > 0.05 ? 0xFFE5484D : diff < -0.05 ? 0xFF3EE08F : 0xFFFFB937);
+        trendPaint.setColor(diff > 0.05 ? 0xFFE5484D : diff < -0.05 ? accent : 0xFFFFB937);
         trendPaint.setTextAlign(Paint.Align.RIGHT);
         canvas.drawText(trend, w - padR, 20 * d, trendPaint);
         trendPaint.setColor(textCol);
@@ -270,7 +273,7 @@ public class WeightChartView extends View {
         bx1 = Math.max(padL, Math.min(bx1, w - padR));
         bx2 = Math.max(padL, Math.min(bx2, w - padR));
         if (bx2 - bx1 < 12 * d) bx2 = Math.min(w - padR, bx1 + 12 * d);
-        gridPaint.setColor(0xFF3EE08F);
+        gridPaint.setColor(accent);
         canvas.drawRoundRect(r(bx1, trackY, bx2, trackY + trackH), trackH / 2, trackH / 2, gridPaint);
         gridPaint.setStyle(Paint.Style.STROKE);
     }

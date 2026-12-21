@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.*;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.ironpulse.R;
 import com.ironpulse.data.AppRepository;
+import com.ironpulse.data.ModFile;
 import com.ironpulse.data.Units;
 import com.ironpulse.model.ExerciseData;
 
@@ -570,6 +571,8 @@ public class WorkoutFragment extends Fragment {
         List<String> names = new ArrayList<>();
         for (String[] t : BUILTIN) names.add(t[0]);
         for (List<String> c : repo.customSplits) names.add("★ " + c.get(0));
+        List<List<String>> modSplits = ModFile.templates(repo.mods);
+        for (List<String> m : modSplits) names.add("◆ " + m.get(0));
         if (!repo.customSplits.isEmpty()) names.add("✕ Delete a custom template…");
         names.add("+ Save today's exercises as template…");
 
@@ -577,8 +580,9 @@ public class WorkoutFragment extends Fragment {
             .setItems(names.toArray(new String[0]), (d, which) -> {
                 int builtinCount = BUILTIN.length;
                 int customCount  = repo.customSplits.size();
-                int saveIdx = builtinCount + customCount + (customCount > 0 ? 1 : 0);
-                int deleteIdx = customCount > 0 ? builtinCount + customCount : -1;
+                int listed = builtinCount + customCount + modSplits.size();
+                int saveIdx = listed + (customCount > 0 ? 1 : 0);
+                int deleteIdx = customCount > 0 ? listed : -1;
 
                 if (which == saveIdx) {
                     saveCurrentAsTemplate();
@@ -596,7 +600,7 @@ public class WorkoutFragment extends Fragment {
                     return;
                 }
 
-                // Load template (built-in or custom)
+                // Load template (built-in, custom or from a mod)
                 Runnable load;
                 if (which < builtinCount) {
                     String[] t = BUILTIN[which];
@@ -608,7 +612,8 @@ public class WorkoutFragment extends Fragment {
                         repo.saveAsync(); refreshDateStrip(); refreshExercises();
                     };
                 } else {
-                    List<String> custom = repo.customSplits.get(which - builtinCount);
+                    int i0 = which - builtinCount;
+                    List<String> custom = i0 < customCount ? repo.customSplits.get(i0) : modSplits.get(i0 - customCount);
                     load = () -> {
                         for (int i = 1; i < custom.size(); i++) {
                             String[] p = custom.get(i).split("\\|");
