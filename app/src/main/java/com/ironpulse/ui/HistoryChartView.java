@@ -56,7 +56,7 @@ public class HistoryChartView extends View {
     }
 
     private void init() {
-        barPaint.setColor(0xFF3EE08F);
+        barPaint.setColor(getContext().getColor(com.ironpulse.R.color.accent));
         goldPaint.setColor(0xFFFFB937);
         textPaint.setTextAlign(Paint.Align.CENTER);
         axisPaint.setTextAlign(Paint.Align.RIGHT);
@@ -150,7 +150,9 @@ public class HistoryChartView extends View {
 
         if (needInitScroll && w > 0) { scrollPx = maxScroll(); needInitScroll = false; }
 
-        float padL = PAD_L, padB = 46f, padT = 28f, padR = PAD_R;
+        float padL = PAD_L, padB = 46f, padR = PAD_R;
+        // Scrollable charts keep a strip above the bars free for the swipe hint
+        float padT = values.size() > VISIBLE_BARS ? 68f : 28f;
         float chartW = w - padL - padR;
         float chartH = h - padT - padB;
         float barW = chartW / VISIBLE_BARS;
@@ -218,14 +220,14 @@ public class HistoryChartView extends View {
             float thumbW = Math.max(chartW * frac, 28f);
             float ms = maxScroll();
             float thumbX = padL + (chartW - thumbW) * (ms <= 0 ? 0 : scrollPx / ms);
-            gridPaint.setColor(0xFF3EE08F);
+            gridPaint.setColor(getContext().getColor(com.ironpulse.R.color.accent));
             canvas.drawRoundRect(r(thumbX, trackY, thumbX + thumbW, trackY + trackH), trackH / 2, trackH / 2, gridPaint);
             gridPaint.setStyle(Paint.Style.STROKE);
 
             if (!hasScrolled) {
                 textPaint.setTextSize(26f); textPaint.setTextAlign(Paint.Align.CENTER);
                 textPaint.setColor((textCol & 0x00FFFFFF) | 0x99000000);
-                canvas.drawText("‹  swipe to scroll history  ›", w / 2f, padT + chartH / 2f, textPaint);
+                canvas.drawText("‹  swipe to scroll history  ›", w / 2f, 28f, textPaint);
                 textPaint.setColor(textCol);
             }
         }

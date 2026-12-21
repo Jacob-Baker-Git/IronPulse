@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "midnight-violet",
+  "name": "Midnight Violet",
+  "author": "OpenSource Gyms",
+  "version": "1.0",
+  "description": "A deep purple look for dark mode, with a soft lilac light mode.",
+  "theme": {
+    "accent": "#A78BFA",
+    "dark": {
+      "background": "#0D0A16",
+      "card": "#1A1528",
+      "panel": "#241D38",
+      "field": "#130F1F",
+      "text": "#F1EDFA",
+      "mutedText": "#8D82A8",
+      "border": "#2E2545"
+    },
+    "light": {
+      "background": "#F6F3FC",
+      "panel": "#E4DDF3",
+      "field": "#ECE7F7",
+      "border": "#CBC0E0"
+    }
+  }
+}

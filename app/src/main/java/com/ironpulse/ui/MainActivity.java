@@ -36,7 +36,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Apply theme BEFORE super.onCreate and setContentView
         repo = AppRepository.get(this);
-        setTheme(repo.darkMode ? R.style.Theme_IronPulse : R.style.Theme_IronPulse_Light);
+        ModTheme.apply(this, repo);
 
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
@@ -63,7 +63,7 @@ public class MainActivity extends AppCompatActivity {
         // calculations everywhere, changeable later in ••• → Settings.
         if (repo.gender == null || repo.gender.isEmpty()) {
             new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Welcome to IronPulse")
+                .setTitle("Welcome to OpenSource Gyms")
                 .setMessage("Are you male or female?\n\nThis is used for macro and body calculations. You can change it any time in ••• → Settings.")
                 .setPositiveButton("Male",   (d, w) -> { repo.gender = "Male";   repo.saveAsync(); })
                 .setNegativeButton("Female", (d, w) -> { repo.gender = "Female"; repo.saveAsync(); })
@@ -116,7 +116,7 @@ public class MainActivity extends AppCompatActivity {
 
     private View barItem(String id, boolean selected, boolean fitted) {
         Features.Feature f = Features.byId(id);
-        String label = f != null ? f.label : "More";
+        String label = f != null ? Features.label(repo, f) : "More";
         int icon = f != null ? f.icon : R.drawable.ic_more;
         int color = selected ? getColor(R.color.accent) : themeColor(R.attr.colorTextMuted);
 
