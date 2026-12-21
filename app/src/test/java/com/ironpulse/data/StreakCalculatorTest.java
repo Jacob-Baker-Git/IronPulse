@@ -120,4 +120,15 @@ public class StreakCalculatorTest {
         s.complete(TODAY);
         assertEquals(potential + 1, StreakCalculator.computeStreak(TODAY, s));
     }
+
+    @Test public void potentialSurvivesARestDayYesterday() {
+        // Finishing today gives a 3 day streak, so the prompt must not say "start a streak"
+        FakeSchedule s = new FakeSchedule()
+                .rest(TODAY.minusDays(1).getDayOfWeek())
+                .plan(TODAY)
+                .complete(TODAY.minusDays(2), TODAY.minusDays(3));
+        assertEquals(2, StreakCalculator.computePotentialStreak(TODAY, s));
+        s.complete(TODAY);
+        assertEquals(3, StreakCalculator.computeStreak(TODAY, s));
+    }
 }

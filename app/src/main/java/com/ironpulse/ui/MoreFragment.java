@@ -156,7 +156,7 @@ public class MoreFragment extends Fragment {
                     while ((n = zis.read(buf)) > 0) out.write(buf, 0, n);
                 }
                 try (java.io.Reader r = new java.io.FileReader(staged)) {
-                    com.google.gson.JsonParser.parseReader(r); // throws on malformed JSON
+                    AppRepository.validate(e.getName(), r); // throws if it wouldn't load
                 }
                 restored.add(e.getName());
             }

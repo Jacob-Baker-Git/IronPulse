@@ -6,6 +6,7 @@ import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
 import com.ironpulse.R;
 import com.ironpulse.data.AppRepository;
+import com.ironpulse.data.TrainingLog;
 import com.ironpulse.data.Units;
 import com.ironpulse.model.*;
 import com.ironpulse.notify.Notifications;
@@ -28,10 +29,12 @@ public class ExerciseDetailActivity extends AppCompatActivity {
     /** Last weight/reps actually logged — what the notification quick-log repeats. */
     private double        lastWKg;
     private int           lastReps;
+    private long          lastLogAt;
 
     private CountDownTimer restCountDown;
 
-    private TextView  titleView, statsView, prevBestView, timerView, historyView;
+    private TextView  titleView, statsView, prevBestView, timerView, historyLabel;
+    private LinearLayout historyView;
     private EditText  weightField, repsField;
     private Button    logSetBtn, pauseBtn;
 
@@ -62,22 +65,22 @@ public class ExerciseDetailActivity extends AppCompatActivity {
         catch (Exception e) { date = LocalDate.now(); }
 
         // Stable id first (rename/duplicate-proof), name as the legacy fallback
-        exercise = repo.exercises.stream()
-                .filter(ex -> exId != null ? exId.equals(ex.getId()) : ex.getName().equals(name))
-                .findFirst().orElse(null);
-        // Deleted exercises still appear on past days via the completion snapshot —
-        // fall back to that copy so the user can view their logged sets.
-        if (exercise == null && name != null) {
-            for (ExerciseData ex : repo.completed.getOrDefault(date, Collections.emptyList())) {
-                if (ex.getName().equals(name)) { exercise = ex; break; }
-            }
-        }
+        java.util.function.Predicate<ExerciseData> wanted =
+                ex -> exId != null ? exId.equals(ex.getId()) : ex.getName().equals(name);
+        // Past days show the weight and reps recorded that day (and may be of an
+        // exercise deleted since); today and later show the live plan.
+        if (date.isBefore(LocalDate.now()))
+            exercise = repo.completed.getOrDefault(date, Collections.emptyList()).stream()
+                    .filter(wanted).findFirst().orElse(null);
+        if (exercise == null)
+            exercise = repo.exercises.stream().filter(wanted).findFirst().orElse(null);
 
         titleView    = findViewById(R.id.exercise_title);
         statsView    = findViewById(R.id.exercise_stats);
         prevBestView = findViewById(R.id.prev_best);
         timerView    = findViewById(R.id.timer_label);
         historyView  = findViewById(R.id.set_history);
+        historyLabel = findViewById(R.id.set_history_label);
         weightField  = findViewById(R.id.field_weight);
         repsField    = findViewById(R.id.field_reps);
         logSetBtn    = findViewById(R.id.btn_log_set);
@@ -114,10 +117,7 @@ public class ExerciseDetailActivity extends AppCompatActivity {
         lastReps = exercise.getRepsPerSet();
 
         // Count sets already logged for this exercise on this date
-        loggedSets = (int) repo.setLogs.stream()
-                .filter(s -> s.belongsTo(exercise)
-                          && s.getDate().equals(date))
-                .count();
+        loggedSets = TrainingLog.setsFor(repo.setLogs, exercise, date).size();
 
         refresh();
 
@@ -160,10 +160,7 @@ public class ExerciseDetailActivity extends AppCompatActivity {
         super.onResume();
         if (exercise == null) return;
         // The notification quick-log may have advanced things while we were away
-        int count = (int) repo.setLogs.stream()
-                .filter(s -> s.belongsTo(exercise)
-                          && s.getDate().equals(date))
-                .count();
+        int count = TrainingLog.setsFor(repo.setLogs, exercise, date).size();
         if (count != loggedSets) { loggedSets = count; refresh(); }
         // A rest is anchored to wall-clock time — pick it up where it really is.
         if (date.equals(LocalDate.now()) && !paused
@@ -190,7 +187,8 @@ public class ExerciseDetailActivity extends AppCompatActivity {
 
         statsView.setText(w + "  ·  " + exercise.getSets() + "×" + exercise.getRepsPerSet()
                 + "  ·  " + WorkoutFragment.restLabel(exercise.getRestSeconds()) + " rest"
-                + "  ·  " + loggedSets + " of " + targetSets + " sets done");
+                + "  ·  " + Math.min(loggedSets, targetSets) + " of " + targetSets + " sets done"
+                + (loggedSets > targetSets ? " +" + (loggedSets - targetSets) : ""));
 
         // Progressive overload: compare against the most recent earlier session,
         // however long ago it was — skipping a week must not lose the reference.
@@ -220,30 +218,128 @@ public class ExerciseDetailActivity extends AppCompatActivity {
         if (repsField.getText().toString().isEmpty())
             repsField.setText(String.valueOf(exercise.getRepsPerSet()));
 
-        List<SetLog> todaySets = repo.setLogs.stream()
-                .filter(s -> s.belongsTo(exercise)
-                          && s.getDate().equals(date))
-                .collect(Collectors.toList());
-        historyView.setText(todaySets.isEmpty() ? "No sets logged yet"
-                : todaySets.stream().map(SetLog::formatDisplay).collect(Collectors.joining("\n")));
+        boolean isToday = date.equals(LocalDate.now());
+        showSets(isToday);
 
-        // Lock the button if already at or past target — prevents logging extra sets on re-entry
-        if (loggedSets >= targetSets && date.equals(LocalDate.now())) {
-            logSetBtn.setEnabled(false);
-            logSetBtn.setText("✓ Complete");
+        if (!isToday) return;
+        // Past the target the button turns quiet: extra sets are possible, but
+        // clearly a different action from finishing the plan
+        boolean complete = loggedSets >= targetSets;
+        logSetBtn.setText(complete ? "+ Extra set" : "Log set");
+        if (complete) ButtonStyles.edit(logSetBtn); else ButtonStyles.log(logSetBtn);
+        logSetBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+        if (complete) {
             timerView.setText("✓ All sets done");
             timerView.setTextColor(getResources().getColor(R.color.accent, getTheme()));
             pauseBtn.setVisibility(android.view.View.GONE);
         }
     }
 
+    /** One row per logged set; today's can be held to edit or delete. */
+    private void showSets(boolean editable) {
+        List<SetLog> sets = TrainingLog.setsFor(repo.setLogs, exercise, date);
+        historyLabel.setText(editable && !sets.isEmpty()
+                ? "SETS THIS SESSION  ·  hold to edit or delete" : "SETS THIS SESSION");
+        historyView.removeAllViews();
+        if (sets.isEmpty()) historyView.addView(setRow("No sets logged yet"));
+        for (SetLog s : sets) {
+            TextView row = setRow(s.formatDisplay());
+            if (editable) Dialogs.longPressEditDelete(row, () -> showEditSet(s),
+                    () -> Dialogs.confirmDelete(this, "set " + s.getSetNumber(), () -> deleteSet(s)));
+            historyView.addView(row);
+        }
+    }
+
+    private TextView setRow(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(15);
+        android.util.TypedValue tv = new android.util.TypedValue();
+        getTheme().resolveAttribute(R.attr.colorTextPrimary, tv, true);
+        t.setTextColor(tv.data);
+        t.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        t.setMinHeight(dp(44)); // comfortable to press
+        return t;
+    }
+
+    private void showEditSet(SetLog s) {
+        EditText wf = new EditText(this);
+        wf.setHint("Weight (" + Units.unit() + " or BW)");
+        String shownWeight = s.isBodyweight() ? "BW" : Units.num(s.getWeightKg());
+        wf.setText(shownWeight);
+        EditText rf = new EditText(this);
+        rf.setHint("Reps");
+        rf.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        rf.setText(String.valueOf(s.getReps()));
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(24), dp(8), dp(24), 0);
+        l.addView(wf); l.addView(rf);
+        new android.app.AlertDialog.Builder(this).setTitle("Edit set " + s.getSetNumber()).setView(l)
+            .setPositiveButton("Save", (d, w) -> {
+                String wt = wf.getText().toString().trim();
+                boolean bw = isBodyweight(wt);
+                double kg = bw ? 0 : Units.parseToKg(wt);
+                if (!bw && kg <= 0) {
+                    Toast.makeText(this, "Enter a weight or BW", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                // Untouched weight: keep the stored value, not its rounded display
+                if (wt.equals(shownWeight)) kg = s.getWeightKg();
+                SetLog fixed = s.withResult(kg, pi(rf.getText().toString(), s.getReps()), bw);
+                repo.replaceSet(s, fixed);
+                // The entry fields still hold the typo — don't let the next tap log it again
+                if (weightField.getText().toString().trim().equals(shownWeight))
+                    weightField.setText(bw ? "BW" : Units.num(kg));
+                if (repsField.getText().toString().trim().equals(String.valueOf(s.getReps())))
+                    repsField.setText(String.valueOf(fixed.getReps()));
+                afterSetsChanged();
+            }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void deleteSet(SetLog s) {
+        boolean wasComplete = loggedSets >= targetSets;
+        repo.deleteSet(exercise, s, targetSets);
+        afterSetsChanged();
+        if (wasComplete && loggedSets < targetSets) {
+            timerView.setText("Ready when you are");
+            android.util.TypedValue tv = new android.util.TypedValue();
+            getTheme().resolveAttribute(R.attr.colorTextMuted, tv, true);
+            timerView.setTextColor(tv.data);
+        }
+    }
+
+    private void afterSetsChanged() {
+        List<SetLog> sets = TrainingLog.setsFor(repo.setLogs, exercise, date);
+        loggedSets = sets.size();
+        // The notification's quick-log repeats the last set — keep it in step
+        if (!sets.isEmpty()) {
+            SetLog last = sets.get(sets.size() - 1);
+            lastWKg = last.isBodyweight() ? 0 : last.getWeightKg();
+            lastReps = last.getReps();
+        }
+        if (RestTimerState.isActiveFor(exercise.getName())) {
+            RestNotifier.postCountdown(this, restBundle());
+            RestNotifier.scheduleAlarm(this, restBundle());
+        }
+        refresh();
+    }
+
+    private static boolean isBodyweight(String input) {
+        return input.isEmpty() || input.equalsIgnoreCase("BW") || input.equalsIgnoreCase("bodyweight");
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
     private void logSet() {
-        // Guard: only today, never beyond target
-        if (!date.equals(LocalDate.now())) return;
-        if (loggedSets >= targetSets) return;
+        if (!date.equals(LocalDate.now())) return; // only today is loggable
+        // A double tap must not log two sets
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastLogAt < 600) return;
+        lastLogAt = now;
 
         String  wt   = weightField.getText().toString().trim();
-        boolean isBW = wt.equalsIgnoreCase("BW") || wt.equalsIgnoreCase("bodyweight") || wt.isEmpty();
+        boolean isBW = isBodyweight(wt);
         double  wKg  = 0;
         if (!isBW) {
             // Input is in the current display unit; storage is always kg
@@ -261,25 +357,21 @@ public class ExerciseDetailActivity extends AppCompatActivity {
                 isBW || exercise.isBodyweight() ? 0 : wKg);
         if (pr != null) Toast.makeText(this, "🎉 New PR: " + exercise.getName()
                 + " " + Units.fmt(wKg) + "!", Toast.LENGTH_LONG).show();
-        repo.saveAsync();
+        boolean complete = loggedSets >= targetSets;
+        if (complete) repo.markComplete(date, exercise, true); // saves internally
+        else repo.saveAsync();
+        // After markComplete, so finishing the day can unlock its streak badge
         for (com.ironpulse.data.Achievements.Def d :
                 com.ironpulse.data.Achievements.checkAndUnlock(repo))
             Toast.makeText(this, "🏆 Achievement unlocked: " + d.emoji + " " + d.title,
                     Toast.LENGTH_LONG).show();
 
-        if (loggedSets >= targetSets) {
-            // All sets done (markComplete saves internally)
-            repo.markComplete(date, exercise, true);
+        if (complete) {
             cancelTimer();
             RestTimerState.clear();
             RestNotifier.cancelAlarm(this);
             RestNotifier.cancel(this);
             setKeepScreenOn(false);
-            timerView.setText("✓ All sets done!");
-            timerView.setTextColor(getResources().getColor(R.color.accent, getTheme()));
-            logSetBtn.setEnabled(false);
-            logSetBtn.setText("✓ Complete");
-            pauseBtn.setVisibility(android.view.View.GONE);
         } else {
             startRestTimer(exercise.getRestSeconds());
         }
