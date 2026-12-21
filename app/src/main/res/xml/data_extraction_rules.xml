@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12+: include all app data in cloud backup and device-to-device transfer. -->
 <data-extraction-rules>
-    <cloud-backup/>
-    <device-transfer/>
+    <cloud-backup>
+        <!-- Copies of the same data, and WebView's own files: they'd only use up the space -->
+        <exclude domain="file" path="backups/"/>
+        <exclude domain="root" path="app_webview/"/>
+    </cloud-backup>
+    <device-transfer>
+        <!-- Copies of the same data, and WebView's own files: they'd only use up the space -->
+        <exclude domain="file" path="backups/"/>
+        <exclude domain="root" path="app_webview/"/>
+    </device-transfer>
 </data-extraction-rules>

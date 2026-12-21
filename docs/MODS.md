@@ -1,13 +1,21 @@
 # Making a mod
 
-A mod is one `.json` file that changes how the app looks and is laid out. You
-don't need to know how to code. There are examples to copy in [`mods/`](../mods).
+There are two kinds:
+
+- **Restyle mods** are one `.json` file: colours, fonts, shapes, the bar, and what
+  each page shows. You don't need to know how to code.
+- **Screen mods** are one `.html` file that draws a whole new Today page.
+  See [Making your own Today screen](#making-your-own-today-screen).
+
+There are examples to copy in [`mods/`](../mods).
 
 **To use one:** put the file on your phone, then open **••• → Mods → Add a mod**.
 
-Mods are data, never code. They can't read your workouts or go online, so a mod
-from a stranger is safe to try. Your exercises, foods and history are never part
-of a mod.
+**To get out of one:** switch it off on the Mods page, or hold the app's icon on
+your home screen and tap **Turn off all mods**.
+
+Mods can't go online or send your data anywhere. Restyle mods contain no code at
+all. Your exercises, foods and history are never part of a mod.
 
 ## The file
 
@@ -77,3 +85,83 @@ except the ones marked *, which move to the end instead because the app needs th
 ## Using several mods
 
 Mods combine. If two change the same thing, the one switched on last wins.
+
+## Making your own Today screen
+
+A screen mod is a web page: HTML, CSS and JavaScript in one `.html` file. The
+settings go in a block inside it, the same ones as above. `theme`, `style` and the
+rest work here too, so one file can restyle the app and replace Today.
+
+```html
+<script type="application/json" id="mod">
+{ "format": 1, "id": "my-screen", "name": "My screen" }
+</script>
+
+<h1 id="title"></h1>
+<div id="list"></div>
+
+<script>
+  app.onChange(day => {
+    document.getElementById("title").textContent = day.title;
+    document.getElementById("list").replaceChildren(...day.exercises.map(e => {
+      const b = document.createElement("button");
+      b.textContent = (e.done ? "✓ " : "") + e.name;
+      b.onclick = () => app.tick(e.id, !e.done);
+      return b;
+    }));
+  });
+</script>
+```
+
+**To try it on a computer:** download this project, open
+[`docs/preview.html`](preview.html) in a browser and pick your file.
+[`one-at-a-time.html`](../mods/one-at-a-time.html) and
+[`control-room.html`](../mods/control-room.html) are complete examples.
+
+### What you can call
+
+| | |
+|---|---|
+| `app.onChange(f)` | Runs `f(day)` now and after every change. Draw the page here. |
+| `app.tick(id)`, `app.tick(id, false)` | Tick or untick an exercise. Only works for today. |
+| `app.open(id)` | Open the exercise, to log sets and use the rest timer. |
+| `app.edit(id)` | Open the app's edit window. |
+| `app.add()` | Open the app's window for adding an exercise. |
+| `app.menu()` | Open the ⋮ menu: templates and rest days. |
+| `app.day("2026-01-31")` | Show another day. `onChange` runs with it. |
+| `app.page("food")` | Go to another page; the names are the same as for `tabs`. |
+
+**One tap, one action.** Everything except `onChange` only works right after the
+user touches the screen, and once per touch. A mod can't do things by itself.
+
+### What `day` contains
+
+```js
+{
+  date: "2026-01-31", today: "2026-01-31",  // the day shown, and the real today
+  title: "Push day", rest: false, streak: 4,
+  unit: "kg",                               // or "lbs"; weights are already converted
+  exercises: [{ id, name, group: "Push", weight: 60, sets: 4, reps: 6,
+                restSeconds: 90, setsDone: 2, done: false }],  // weight 0 = bodyweight
+  week: [{ date, status }],                 // Monday first: "done", "missed", "planned" or "free"
+  food: { calories: { eaten, goal }, protein: …, carbs: …, fat: … }  // goal 0 = not set
+}
+```
+
+`group` is Push, Pull, Legs, Arms, Core or Other. Put names on the page with
+`textContent`, not `innerHTML`.
+
+### Matching the app
+
+Use these CSS variables and your page follows the user's colours, light or dark:
+`--background`, `--card`, `--panel`, `--text`, `--muted`, `--border`, `--accent`,
+`--on-accent` (text on the accent), `--radius` and `--font`.
+
+### Limits
+
+- Nothing loads from outside the file, and links don't open. Put pictures and fonts
+  in the file as `data:` addresses. The whole file can be 256 KB.
+- There's no storage: `localStorage` doesn't work and the page starts fresh each time.
+- `alert()` and `prompt()` do nothing.
+- If the page has an error, the app shows it with a button to turn the mod off. If it
+  crashes or freezes, the normal Today comes back.

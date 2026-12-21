@@ -22,10 +22,10 @@ themselves, or through Android's own system backup if the user has it turned on.
 - **Macros** — daily targets, quick-add foods, a macro preset calculator and a 30-day calories-vs-goal chart
 - **Plate calculator** — per-side breakdown for a given bar and target weight, in kg or lb
 - **Shared workouts** — send your workout templates to a friend as a file, or add theirs
-- **Mods** — change colours, fonts, shapes, spacing, icons, the bar and page layouts; see [docs/MODS.md](docs/MODS.md) and the examples in [`mods/`](mods)
+- **Mods** — change colours, fonts, shapes, spacing, icons, the bar and page layouts, or replace the Today screen; see [docs/MODS.md](docs/MODS.md) and the examples in [`mods/`](mods)
 - **Awards** — 11 achievements derived from your existing data, with unlock dates that persist even if the streak later breaks
 - **Home-screen widget** — current streak and today's progress
-- **Backup & restore** — export every data file as a zip, import it back
+- **Backup & restore** — export every data file as a zip, import it back; the app also keeps a week of daily backups on the phone
 
 ## Stack
 
@@ -40,7 +40,7 @@ No dependency injection framework, no charting library, no Room. 44 classes,
 ```
 com.ironpulse
   data/      AppRepository (singleton, Gson persistence), StreakCalculator,
-             TrainingLog, ModFile, WorkoutFile, Achievements, Units, LocalDate/DayOfWeek type adapters
+             TrainingLog, ModFile, WorkoutFile, Backups, Achievements, Units, LocalDate/DayOfWeek type adapters
   model/     ExerciseData, SetLog, BodyWeightEntry, CardioEntry, RecordData, Food, Mod, WorkoutPack
   notify/    reminders, rest timer, quick-log action, boot receiver
   ui/        MainActivity + custom bottom bar, feature pages, 4 custom Canvas views
@@ -99,13 +99,20 @@ the app is alive; `BootReceiver` re-registers alarms after a restart. The rest
 notification carries a "Log set" action that repeats the last set and chains the
 next rest without opening the app, and the exercise screen recounts on resume.
 
-**Mods are data, not code.** They come from strangers, so `ModFile` checks every
+**Restyle mods are data, not code.** They come from strangers, so `ModFile` checks every
 value before the app uses it, including that text stays readable: a mod that hid
 the text would also hide the switch that turns it off. Mods arrive as files the
 user picks, so the app still needs no network permission. Themes replace colour
 resources at runtime (`ModTheme`), which needs Android 11; fonts, shapes and
 spacing are theme overlays and work on every version. Mods change the interface
 only: workouts are shared as separate files (`WorkoutFile`).
+
+**Screen mods are code, so they run sealed.** `ModScreen` shows a mod's HTML in a
+WebView that can't load, open or store anything. The missing `INTERNET` permission is
+the guarantee; a content security policy and a request filter are the second lock. The
+page reaches the app through one method, and one touch allows one action. If the page
+crashes or freezes, the normal Today comes back. Mods can also be turned off by holding
+the app icon.
 
 ## Testing
 
@@ -119,7 +126,7 @@ They cover the streak rules (rest-day skips, the six-skip cap, the
 potential-streak invariant), that editing or deleting a plan leaves past days
 alone, correcting logged sets and the PRs they set, `ExerciseData` parsing and the migration from the
 legacy `"3x10"` sets string to canonical integers, and unit-conversion
-round-trips, shared workouts, and mod files (bad input, and that the examples in `mods/` load). These are the parts where a silent regression would corrupt stored
+round-trips, shared workouts, backups, and mod files (bad input, and that the examples in `mods/` load). These are the parts where a silent regression would corrupt stored
 data or quietly show the wrong number — the UI is verified by hand.
 
 ## Building

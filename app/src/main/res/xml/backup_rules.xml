@@ -1,3 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 11 and lower: back up all app data (workout JSON files in filesDir). -->
-<full-backup-content/>
+<full-backup-content>
+    <!-- Copies of the same data, and WebView's own files: they'd only use up the space -->
+    <exclude domain="file" path="backups/"/>
+    <exclude domain="root" path="app_webview/"/>
+</full-backup-content>

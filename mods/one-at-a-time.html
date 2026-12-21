@@ -1,0 +1,80 @@
+<script type="application/json" id="mod">
+{
+  "format": 1,
+  "id": "one-at-a-time",
+  "name": "One at a Time",
+  "author": "OpenSource Gyms",
+  "version": "1.0",
+  "description": "Shows only the exercise you're on, huge, with one big button."
+}
+</script>
+
+<style>
+  body { display: flex; flex-direction: column; height: 100vh; padding: 20px; }
+  header { display: flex; justify-content: space-between; align-items: center; color: var(--muted); }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 12px; }
+  #dots { display: flex; gap: 6px; margin-top: 8px; }
+  #dots i { flex: 1; height: 6px; border-radius: 3px; background: var(--border); }
+  #dots i.done { background: var(--accent); }
+  #dots i.now { background: var(--text); }
+  main { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+  h1 { font-size: 44px; line-height: 1.05; margin: 0 0 16px; overflow-wrap: anywhere; }
+  .big { font-size: 26px; color: var(--accent); font-weight: 700; }
+  .small { color: var(--muted); margin-top: 8px; }
+  #go { background: var(--accent); color: var(--on-accent); border-radius: var(--radius); font-size: 20px; font-weight: 700; padding: 20px; }
+  footer { display: flex; justify-content: space-between; color: var(--muted); }
+</style>
+
+<header><span id="title"></span><button id="menu" aria-label="Menu">⋮</button></header>
+<div id="dots"></div>
+<main>
+  <h1 id="name"></h1>
+  <div class="big" id="plan"></div>
+  <div class="small" id="info"></div>
+</main>
+<button id="go"></button>
+<footer><button id="skip">Skip for now</button><button id="log">Log sets</button></footer>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let day, current, skipped = [];
+
+  function show(d) {
+    if (day && day.date !== d.date) skipped = [];
+    day = d;
+    const left = d.exercises.filter(e => !e.done);
+    current = left.find(e => !skipped.includes(e.id)) || left[0];
+
+    $("title").textContent = d.title + " · " + (d.exercises.length - left.length) + "/" + d.exercises.length;
+    $("dots").replaceChildren(...d.exercises.map(e => {
+      const dot = document.createElement("i");
+      dot.className = e.done ? "done" : e === current ? "now" : "";
+      return dot;
+    }));
+
+    $("skip").hidden = left.length < 2;
+    $("log").hidden = !current;
+    if (current) {
+      $("name").textContent = current.name;
+      $("plan").textContent = (current.weight ? current.weight + " " + d.unit : "Bodyweight") + " · " + current.sets + " × " + current.reps;
+      $("info").textContent = current.setsDone + " of " + current.sets + " sets logged · rest " + current.restSeconds + " s";
+      $("go").textContent = "Done";
+    } else {
+      const trained = d.exercises.length > 0;
+      $("name").textContent = trained ? "All done." : d.rest ? "Rest day." : "Nothing planned.";
+      $("plan").textContent = d.streak ? "🔥 " + d.streak + " day streak" : "";
+      $("info").textContent = "";
+      $("go").textContent = "Add an exercise";
+    }
+  }
+
+  $("go").onclick = () => current ? app.tick(current.id) : app.add();
+  $("log").onclick = () => app.open(current.id);
+  $("skip").onclick = () => {
+    if (!skipped.includes(current.id)) skipped.push(current.id);
+    if (day.exercises.every(e => e.done || skipped.includes(e.id))) skipped = [];
+    show(day);
+  };
+  $("menu").onclick = () => app.menu();
+  app.onChange(show);
+</script>

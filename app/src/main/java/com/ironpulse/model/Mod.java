@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A mod: a JSON file that changes how the app looks and is laid out. Data only,
- * never code. Field names are the public file format (docs/MODS.md), so don't rename
+ * A mod: a file that changes how the app looks and is laid out. Everything is plain
+ * data except {@link #screens}, which only ever runs sealed off (ui/ModScreen). Field names are the public file format (docs/MODS.md), so don't rename
  * them. Only use one that has been through {@link com.ironpulse.data.ModFile#check}.
  */
 public class Mod {
@@ -22,6 +22,8 @@ public class Mod {
     public Map<String, String> icons;
     /** Page → its sections in order; sections left out are hidden. */
     public Map<String, List<String>> pages;
+    /** Page → HTML that replaces it. */
+    public Map<String, String> screens;
     /** App state, not part of a shared file. */
     public boolean enabled;
 

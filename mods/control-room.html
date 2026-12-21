@@ -1,0 +1,99 @@
+<script type="application/json" id="mod">
+{
+  "format": 1,
+  "id": "control-room",
+  "name": "Control Room",
+  "author": "OpenSource Gyms",
+  "version": "1.0",
+  "description": "Your whole day on one page: progress ring, week, exercises as tiles, and food.",
+  "theme": { "accent": "#4CC9F0" },
+  "style": { "corners": "round" }
+}
+</script>
+
+<style>
+  body { padding: 16px; display: grid; gap: 12px; grid-template-columns: 1fr 1fr; align-content: start; }
+  button { font: inherit; color: inherit; border: 0; background: none; text-align: left; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 16px; min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  .label { color: var(--muted); font-size: 12px; }
+  svg { width: 100%; display: block; }
+  circle { fill: none; stroke-width: 10; }
+  text { fill: var(--text); font-size: 24px; font-weight: 700; text-anchor: middle; }
+  h1 { font-size: 26px; margin: 4px 0; }
+  #week { display: flex; justify-content: space-between; }
+  #week button { width: 38px; height: 52px; padding: 0; border-radius: 12px; text-align: center; border: 2px solid transparent; }
+  #week .done { background: var(--accent); color: var(--on-accent); }
+  #week .planned { background: var(--panel); }
+  #week .missed { color: var(--muted); text-decoration: line-through; }
+  #week .shown { border-color: var(--text); }
+  .tile { display: flex; flex-direction: column; justify-content: space-between; min-height: 120px; }
+  .tile b { overflow-wrap: anywhere; }
+  .tile.done { background: var(--accent); color: var(--on-accent); }
+  .tile.done .label { color: inherit; }
+  .bar { height: 8px; border-radius: 4px; background: var(--panel); margin: 6px 0 12px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .row { display: flex; justify-content: space-between; font-size: 14px; }
+</style>
+
+<div class="card">
+  <svg viewBox="0 0 100 100" role="img" aria-label="Progress">
+    <circle cx="50" cy="50" r="42" stroke="var(--panel)"/>
+    <circle id="ring" cx="50" cy="50" r="42" stroke="var(--accent)" stroke-linecap="round" pathLength="100" transform="rotate(-90 50 50)"/>
+    <text x="50" y="58" id="count"></text>
+  </svg>
+</div>
+<button class="card" id="head"><span class="label" id="date"></span><h1 id="title"></h1><span class="label" id="streak"></span></button>
+<div class="card wide" id="week"></div>
+<div class="wide label">Tap to tick off, hold to log sets</div>
+<div id="tiles" style="display: contents"></div>
+<button class="card tile" id="add"><b>+</b><span class="label">Add exercise</span></button>
+<button class="card wide" id="food"></button>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const make = (tag, className, text = "") => {
+    const x = document.createElement(tag);
+    x.className = className;
+    x.textContent = text; // never innerHTML: names can hold anything
+    return x;
+  };
+
+  app.onChange(d => {
+    const done = d.exercises.filter(e => e.done).length, all = d.exercises.length;
+    $("count").textContent = done + "/" + all;
+    $("ring").setAttribute("stroke-dasharray", (all ? done / all * 100 : 0) + " 200");
+    $("ring").style.opacity = done ? 1 : 0;
+    $("date").textContent = d.date === d.today ? "Today" : d.date;
+    $("title").textContent = d.title;
+    $("streak").textContent = d.streak ? "🔥 " + d.streak + " days" : "More ⋮";
+
+    $("week").replaceChildren(...d.week.map((w, i) => {
+      const b = make("button", w.status + (w.date === d.date ? " shown" : ""), "MTWTFSS"[i]);
+      b.append(make("div", "", Number(w.date.slice(8))));
+      b.onclick = () => app.day(w.date);
+      return b;
+    }));
+
+    $("tiles").replaceChildren(...d.exercises.map(e => {
+      const b = make("button", "card tile" + (e.done ? " done" : ""));
+      b.append(make("b", "", e.name),
+        make("span", "label", (e.weight ? e.weight + " " + d.unit : "Bodyweight") + " · " + e.sets + "×" + e.reps));
+      b.onclick = () => app.tick(e.id, !e.done);
+      b.oncontextmenu = ev => { ev.preventDefault(); app.open(e.id); };
+      return b;
+    }));
+
+    $("food").replaceChildren(...["calories", "protein"].flatMap(k => {
+      const f = d.food[k], row = make("div", "row"), bar = make("div", "bar"), fill = make("i", "");
+      row.append(make("span", "", k[0].toUpperCase() + k.slice(1)), make("span", "", f.eaten + (f.goal ? " / " + f.goal : "")));
+      fill.style.width = (f.goal ? Math.min(100, f.eaten / f.goal * 100) : 0) + "%";
+      bar.append(fill);
+      return [row, bar];
+    }));
+  });
+
+  $("head").onclick = () => app.menu();
+  $("add").onclick = () => app.add();
+  $("food").onclick = () => app.page("food");
+</script>

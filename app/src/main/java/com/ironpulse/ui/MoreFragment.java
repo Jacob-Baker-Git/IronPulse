@@ -8,6 +8,7 @@ import androidx.fragment.app.Fragment;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.ironpulse.R;
 import com.ironpulse.data.AppRepository;
+import com.ironpulse.data.Backups;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -107,21 +108,8 @@ public class MoreFragment extends Fragment {
         try {
             java.io.File zip = new java.io.File(requireContext().getCacheDir(),
                     "opensource-gyms-backup-" + LocalDate.now() + ".zip");
-            int added = 0;
-            try (java.util.zip.ZipOutputStream zos =
-                         new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip))) {
-                for (String name : AppRepository.DATA_FILES) {
-                    java.io.File f = new java.io.File(requireContext().getFilesDir(), name);
-                    if (!f.exists()) continue;
-                    zos.putNextEntry(new java.util.zip.ZipEntry(name));
-                    try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
-                        byte[] buf = new byte[8192]; int n;
-                        while ((n = in.read(buf)) > 0) zos.write(buf, 0, n);
-                    }
-                    zos.closeEntry();
-                    added++;
-                }
-            }
+            repo.awaitPendingSaves();
+            int added = Backups.write(requireContext().getFilesDir(), zip);
             if (added == 0) {
                 Toast.makeText(requireContext(), "Nothing to export yet", Toast.LENGTH_SHORT).show();
                 return;
@@ -132,37 +120,45 @@ public class MoreFragment extends Fragment {
         }
     }
 
+    private interface Source { java.io.InputStream open() throws java.io.IOException; }
+
     private void confirmImport(android.net.Uri uri) {
-        Dialogs.confirm(requireContext(), "Import data",
-                "Importing replaces your current data with the backup. Continue?",
-                "Import", () -> importData(uri));
+        android.content.ContentResolver files = requireContext().getContentResolver();
+        confirmImport("the backup", () -> files.openInputStream(uri));
     }
 
-    private void importData(android.net.Uri uri) {
-        Set<String> known = new HashSet<>(Arrays.asList(AppRepository.DATA_FILES));
+    private void confirmImport(String what, Source backup) {
+        Dialogs.confirm(requireContext(), "Import data",
+                "Importing replaces your current data with " + what + ". Continue?",
+                "Import", () -> importData(backup));
+    }
+
+    /** The automatic backups kept on this phone, newest first. */
+    void showAutoBackups() {
+        List<java.io.File> files = Backups.list(repo.backupDir());
+        String[] names = new String[files.size()];
+        for (int i = 0; i < names.length; i++) {
+            String n = files.get(i).getName().replace(".zip", "");
+            names[i] = n.startsWith(Backups.DAILY) ? n.substring(4) + ", start of the day"
+                    : n.substring(4, 14) + " " + n.substring(15).replace('-', ':') + ", before adding a mod";
+        }
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("Automatic backups").setNegativeButton("Close", null);
+        if (names.length == 0) b.setMessage("None yet. One is made each day you open the app.");
+        else b.setItems(names, (d, i) -> confirmImport("the backup from " + names[i],
+                () -> new java.io.FileInputStream(files.get(i))));
+        b.show();
+    }
+
+    private void importData(Source backup) {
         // Stage the whole backup and parse every file BEFORE touching live data,
         // so a broken zip or bad JSON can't leave a mix of old and new.
         java.io.File stage = new java.io.File(requireContext().getCacheDir(), "import");
         deleteDir(stage);
         stage.mkdirs();
-        Set<String> restored = new HashSet<>();
-        try (java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(
-                requireContext().getContentResolver().openInputStream(uri))) {
-            java.util.zip.ZipEntry e;
-            while ((e = zis.getNextEntry()) != null) {
-                // Whitelist match also guards against zip-slip paths
-                if (!known.contains(e.getName())) continue;
-                java.io.File staged = new java.io.File(stage, e.getName());
-                try (java.io.FileOutputStream out = new java.io.FileOutputStream(staged)) {
-                    byte[] buf = new byte[8192]; int n;
-                    while ((n = zis.read(buf)) > 0) out.write(buf, 0, n);
-                }
-                try (java.io.Reader r = new java.io.FileReader(staged)) {
-                    AppRepository.validate(e.getName(), r); // throws if it wouldn't load
-                }
-                restored.add(e.getName());
-            }
-        } catch (Exception ex) {
+        Set<String> restored;
+        try { restored = Backups.unpack(backup.open(), stage); }
+        catch (Exception ex) {
             deleteDir(stage);
             Toast.makeText(requireContext(), "Import failed — not a valid backup", Toast.LENGTH_LONG).show();
             return;

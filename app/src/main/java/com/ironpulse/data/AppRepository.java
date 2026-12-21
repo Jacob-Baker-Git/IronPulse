@@ -103,6 +103,25 @@ public class AppRepository {
         navBarMod = now;
     }
 
+    /** The way out when a mod makes the app hard to use. */
+    public void turnOffMods() {
+        for (Mod m : mods) m.enabled = false;
+        applyModTabs();
+        saveAsync();
+    }
+
+    public File backupDir() { return new File(context.getFilesDir(), "backups"); }
+
+    /** Saves an automatic backup in the background, after any saves already queued. */
+    public void backup(String kind) {
+        String now = LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toString().replace(':', '-');
+        String when = kind.equals(Backups.DAILY) ? LocalDate.now().toString() : now;
+        ioExecutor.execute(() -> {
+            try { Backups.auto(context.getFilesDir(), backupDir(), kind, when); }
+            catch (IOException e) { android.util.Log.e("IronPulse","Automatic backup failed",e); }
+        });
+    }
+
     private AppRepository(Context ctx) {
         this.context = ctx.getApplicationContext();
         this.gson = newGson();
@@ -418,6 +437,7 @@ public class AppRepository {
 
     public void clearAll() {
         awaitPendingSaves();
+        for (File f : Backups.list(backupDir())) f.delete(); // "everything" includes the copies
         exercises.clear(); completed.clear(); bodyEntries.clear();
         records.clear(); cardio.clear(); setLogs.clear(); restDays.clear(); customSplits.clear();
         foodLog.clear(); savedFoods.clear(); mods.clear(); applyModTabs(); achievements.clear();

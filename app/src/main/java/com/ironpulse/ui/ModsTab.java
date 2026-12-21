@@ -7,6 +7,7 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 import com.ironpulse.R;
+import com.ironpulse.data.Backups;
 import com.ironpulse.data.ModFile;
 import com.ironpulse.model.Mod;
 import java.util.ArrayList;
@@ -21,7 +22,8 @@ class ModsTab {
     void build(LinearLayout c) {
         TextView intro = new TextView(host.requireContext());
         intro.setText("Mods are small files that change the app: colours, fonts, shapes, "
-                + "the bottom bar, and what each page shows. They can't run code or see your data.");
+                + "the bottom bar, what each page shows, or a whole new Today screen. "
+                + "They can't go online or send your data anywhere.");
         intro.setTextColor(host.themeColor(R.attr.colorTextMuted));
         intro.setTextSize(14);
         c.addView(intro);
@@ -37,6 +39,15 @@ class ModsTab {
             none.setTextColor(host.themeColor(R.attr.colorTextMuted));
             none.setTextSize(14);
             c.addView(none);
+        }
+        if (ModFile.anyOn(host.repo.mods)) {
+            TextView off = new TextView(host.requireContext());
+            off.setText("Turn off all mods");
+            off.setTextColor(host.color(R.color.accent));
+            off.setTextSize(14);
+            off.setPadding(host.dp(2), host.dp(4), 0, host.dp(16));
+            off.setOnClickListener(v -> { host.repo.turnOffMods(); host.requireActivity().recreate(); });
+            c.addView(off);
         }
         List<Mod> sorted = new ArrayList<>(host.repo.mods); // the stored order decides which theme wins
         sorted.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
@@ -88,6 +99,9 @@ class ModsTab {
         if (m.version != null) sb.append("Version ").append(m.version).append('\n');
         sb.append("Changes: ").append(ModFile.contents(m));
         if (m.description != null) sb.append("\n\n").append(m.description);
+        if (m.screens != null)
+            sb.append("\n\nThis mod runs its own code to draw Today. It can see your exercises, this week and "
+                    + "today's food totals, and tick exercises when you tap. It can't go online or send anything.");
         return sb.toString();
     }
 
@@ -115,7 +129,11 @@ class ModsTab {
         for (Mod old : host.repo.mods) if (old.id.equals(m.id)) update = true;
         Dialogs.confirm(host.requireContext(), (update ? "Replace " : "Add ") + m.name + "?",
                 describe(m) + (update ? "\n\nThis replaces the copy you already have." : ""),
-                update ? "Replace" : "Add", () -> { ModFile.install(host.repo.mods, m); applied(); });
+                update ? "Replace" : "Add", () -> {
+                    if (m.screens != null) host.repo.backup(Backups.BEFORE_MOD);
+                    ModFile.install(host.repo.mods, m);
+                    applied();
+                });
     }
 
     private void problem(String title, String message) {
