@@ -14,9 +14,11 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.ironpulse.R;
 import com.ironpulse.data.AppRepository;
 import com.ironpulse.data.ModFile;
+import com.ironpulse.data.TrainingLog;
 import com.ironpulse.data.Units;
 import com.ironpulse.data.WorkoutFile;
 import com.ironpulse.model.ExerciseData;
+import com.ironpulse.model.Mod;
 
 import java.time.*;
 import java.time.format.*;
@@ -41,6 +43,8 @@ public class WorkoutFragment extends Fragment {
     private boolean reorderMode = false;
     private ExerciseAdapter adapter;
     private ItemTouchHelper touchHelper;
+    /** A mod's own Today, shown instead of ours; null without one. */
+    private ModScreen modScreen;
 
     private final androidx.activity.result.ActivityResultLauncher<String[]> templatePicker =
         registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
@@ -120,12 +124,136 @@ public class WorkoutFragment extends Fragment {
         });
         weekRow.setOnTouchListener((w, e) -> swipe.onTouchEvent(e));
 
+        showModScreen((ViewGroup) v);
         refreshExercises();
         return v;
     }
 
+    // ── A mod's own screen ───────────────────────────────────────────────────
+
+    private void showModScreen(ViewGroup root) {
+        Mod mod = ModFile.screenMod(repo.mods, "today");
+        if (mod == null) return;
+        View ours = root.getChildAt(0);
+        try {
+            modScreen = new ModScreen(requireContext(), mod.screens.get("today"), new ModScreen.Host() {
+                @Override public void onAction(String action, String value) { if (isAdded()) modAction(action, value); }
+                @Override public void onError(String message) { if (isAdded()) problem(root, mod, message); }
+                @Override public void onGone() {
+                    modScreen = null;
+                    if (!isAdded()) return;
+                    ours.setVisibility(View.VISIBLE);
+                    refreshExercises();
+                    problem(root, mod, "Its screen stopped working, so this is the normal one.");
+                }
+            });
+        } catch (Exception e) { // no working WebView on this phone
+            android.util.Log.e("IronPulse", "Mod screen failed", e);
+            root.post(() -> { if (isAdded()) problem(root, mod, "This phone can't show its screen."); });
+            return;
+        }
+        ours.setVisibility(View.GONE);
+        root.addView(modScreen, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void problem(View root, Mod mod, String message) {
+        com.google.android.material.snackbar.Snackbar
+                .make(root, mod.name + ": " + message, 10_000)
+                .setAction("Turn off", v -> {
+                    ModFile.setEnabled(repo.mods, mod, false);
+                    repo.applyModTabs();
+                    repo.saveAsync();
+                    requireActivity().recreate();
+                }).show();
+    }
+
+    /** Values come from the mod, so each is checked against what's really there. */
+    private void modAction(String action, String value) {
+        ExerciseData ex = null;
+        for (ExerciseData x : shownExercises()) if (x.getId().equals(value)) ex = x;
+        boolean isPast = selectedDate.isBefore(today);
+        switch (action) {
+            case "tick": case "untick":
+                if (ex == null || !selectedDate.equals(LocalDate.now())) return; // past days are a record
+                repo.markComplete(selectedDate, ex, action.equals("tick"));
+                if (action.equals("tick")) toastNewAchievements();
+                refreshExercises();
+                break;
+            case "open": if (ex != null) openExercise(ex); break;
+            case "edit": if (ex != null && !isPast) showEditDialog(ex); break;
+            case "add":  if (!isPast) showAddDialog(); break;
+            case "menu": showMenu(); break;
+            case "day":
+                try { select(LocalDate.parse(value)); } catch (java.time.DateTimeException ignored) {}
+                break;
+            case "page":
+                if (ModFile.FEATURES.contains(value)) ((MainActivity) requireActivity()).open(value);
+                break;
+        }
+    }
+
+    /** What a mod's screen gets to see. Field names are public (docs/MODS.md). */
+    private String modData(List<ExerciseData> shown, boolean isPast, boolean isRest) {
+        List<ExerciseData> done = repo.completed.getOrDefault(selectedDate, Collections.emptyList());
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("date", selectedDate.toString());
+        d.put("today", today.toString());
+        d.put("title", dayTitle(shown, isPast, isRest));
+        d.put("rest", isRest);
+        d.put("streak", repo.computeStreak());
+        d.put("unit", Units.unit());
+        List<Object> exercises = new ArrayList<>(), week = new ArrayList<>();
+        for (ExerciseData ex : shown) {
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("id", ex.getId());
+            e.put("name", ex.getName());
+            e.put("group", AppRepository.classifyExercise(ex.getName()));
+            e.put("weight", ex.isBodyweight() ? 0 : Math.round(Units.toDisplay(ex.getWeightKg()) * 10) / 10.0);
+            e.put("sets", ex.getSets());
+            e.put("reps", ex.getRepsPerSet());
+            e.put("restSeconds", ex.getRestSeconds());
+            e.put("setsDone", TrainingLog.setsFor(repo.setLogs, ex, selectedDate).size());
+            e.put("done", done.contains(ex));
+            exercises.add(e);
+        }
+        for (int i = 0; i < 7; i++) {
+            LocalDate day = monday(selectedDate).plusDays(i);
+            Map<String, Object> w = new LinkedHashMap<>();
+            w.put("date", day.toString());
+            w.put("status", dayStatus(day));
+            week.add(w);
+        }
+        d.put("exercises", exercises);
+        d.put("week", week);
+        Map<String, Object> food = new LinkedHashMap<>();
+        String[] names = {"calories", "protein", "carbs", "fat"};
+        for (int i = 0; i < 4; i++) {
+            double goal = 0;
+            try { goal = Double.parseDouble(repo.macroGoals[i].trim()); } catch (Exception ignored) {}
+            Map<String, Object> f = new LinkedHashMap<>();
+            f.put("eaten", Math.round(repo.todayMacro(i)));
+            f.put("goal", Double.isFinite(goal) ? goal : 0);
+            food.put(names[i], f);
+        }
+        d.put("food", food);
+        return new com.google.gson.Gson().toJson(d);
+    }
+
+    @Override public void onPause() {
+        super.onPause();
+        if (modScreen != null) modScreen.onPause();
+    }
+
+    @Override public void onDestroyView() {
+        super.onDestroyView();
+        if (modScreen != null) modScreen.close();
+        modScreen = null;
+    }
+
     @Override public void onResume() {
         super.onResume();
+        if (modScreen != null) modScreen.onResume();
         // If the app stayed open past midnight, move to the new today
         if (!today.equals(LocalDate.now())) {
             today = LocalDate.now();
@@ -149,6 +277,14 @@ public class WorkoutFragment extends Fragment {
         weekRow.removeAllViews();
         LocalDate start = monday(selectedDate);
         for (int i = 0; i < 7; i++) weekRow.addView(dayCell(start.plusDays(i)));
+    }
+
+    /** "done", "missed", "planned" (today and later) or "free". */
+    private String dayStatus(LocalDate d) {
+        boolean planned = !repo.getExercisesForDate(d).isEmpty() && !repo.isRestWeekday(d);
+        if (!d.isBefore(today)) return planned ? "planned" : "free";
+        if (repo.isDateComplete(d) || !repo.completed.getOrDefault(d, Collections.emptyList()).isEmpty()) return "done";
+        return planned ? "missed" : "free";
     }
 
     private View dayCell(LocalDate d) {
@@ -190,14 +326,11 @@ public class WorkoutFragment extends Fragment {
         dotLp.topMargin = dp(5);
         dotLp.gravity = Gravity.CENTER_HORIZONTAL;
         dot.setLayoutParams(dotLp);
-        boolean planned = !repo.getExercisesForDate(d).isEmpty() && !repo.isRestWeekday(d);
         int dotColor = 0;
-        if (d.isBefore(today)) {
-            if (repo.isDateComplete(d) || !repo.completed.getOrDefault(d, Collections.emptyList()).isEmpty())
-                dotColor = getColor(R.color.accent);
-            else if (planned) dotColor = getColor(R.color.danger);
-        } else if (planned) {
-            dotColor = themeColor(R.attr.colorTextMuted);
+        switch (dayStatus(d)) {
+            case "done":    dotColor = getColor(R.color.accent); break;
+            case "missed":  dotColor = getColor(R.color.danger); break;
+            case "planned": dotColor = themeColor(R.attr.colorTextMuted); break;
         }
         if (dotColor != 0) {
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
@@ -268,7 +401,8 @@ public class WorkoutFragment extends Fragment {
 
     private void showMenu() {
         boolean isPast = selectedDate.isBefore(today);
-        PopupMenu m = new PopupMenu(requireContext(), menuBtn);
+        PopupMenu m = modScreen == null ? new PopupMenu(requireContext(), menuBtn)
+                : new PopupMenu(requireContext(), modScreen, Gravity.TOP | Gravity.END);
         if (isPast) {
             m.getMenu().add(0, 4, 0, "Back to today");
         } else {
@@ -276,7 +410,7 @@ public class WorkoutFragment extends Fragment {
             m.getMenu().add(0, 2, 1, repo.restDays.contains(selectedDate.getDayOfWeek())
                     ? "Remove rest day" : "Make " + selectedDate.getDayOfWeek()
                         .getDisplayName(TextStyle.FULL, Locale.ENGLISH) + "s rest days");
-            if (adapter.getItemCount() > 1)
+            if (adapter.getItemCount() > 1 && modScreen == null)
                 m.getMenu().add(0, 3, 2, reorderMode ? "Done reordering" : "Reorder exercises");
         }
         m.setOnMenuItemClickListener(item -> {
@@ -299,18 +433,25 @@ public class WorkoutFragment extends Fragment {
 
     // ── Exercise list ─────────────────────────────────────────────────────────
 
+    /**
+     * Past days are an immutable record of what was actually logged that day, so
+     * they come from the saved completion snapshot, not the recurring schedule.
+     */
+    private List<ExerciseData> shownExercises() {
+        return selectedDate.isBefore(today)
+                ? new ArrayList<>(repo.completed.getOrDefault(selectedDate, Collections.emptyList()))
+                : repo.getExercisesForDate(selectedDate);
+    }
+
     private void refreshExercises() {
         boolean isRest = repo.isRestDay(selectedDate);
         boolean isPast = selectedDate.isBefore(today);
-        // Past days are an immutable record of what was actually logged that day —
-        // render them from the saved completion snapshot, not the recurring schedule.
-        List<ExerciseData> exercises = isPast
-                ? new ArrayList<>(repo.completed.getOrDefault(selectedDate, Collections.emptyList()))
-                : repo.getExercisesForDate(selectedDate);
+        List<ExerciseData> exercises = shownExercises();
         if (exercises.size() < 2) reorderMode = false;
         adapter.setExercises(exercises);
 
-        fab.setVisibility(isPast ? View.GONE : View.VISIBLE);
+        if (modScreen != null) modScreen.update(modData(exercises, isPast, isRest));
+        fab.setVisibility(isPast || modScreen != null ? View.GONE : View.VISIBLE);
         exerciseRecycler.setVisibility(exercises.isEmpty() ? View.GONE : View.VISIBLE);
         emptyText.setVisibility(exercises.isEmpty() ? View.VISIBLE : View.GONE);
         if (exercises.isEmpty()) {
@@ -320,6 +461,14 @@ public class WorkoutFragment extends Fragment {
         }
         refreshDateStrip();
         updateHero(exercises, isPast, isRest);
+    }
+
+    private void openExercise(ExerciseData ex) {
+        Intent i = new Intent(getContext(), ExerciseDetailActivity.class);
+        i.putExtra("exercise_id", ex.getId());
+        i.putExtra("exercise_name", ex.getName());
+        i.putExtra("date", selectedDate.toString());
+        startActivity(i);
     }
 
     private int getColor(int resId) {
@@ -401,13 +550,7 @@ public class WorkoutFragment extends Fragment {
                 h.itemView.setOnLongClickListener(null);
                 return;
             }
-            h.itemView.setOnClickListener(v -> {
-                Intent i = new Intent(getContext(), ExerciseDetailActivity.class);
-                i.putExtra("exercise_id", ex.getId());
-                i.putExtra("exercise_name", ex.getName());
-                i.putExtra("date", selectedDate.toString());
-                startActivity(i);
-            });
+            h.itemView.setOnClickListener(v -> openExercise(ex));
             if (selectedDate.isBefore(today)) { h.itemView.setOnLongClickListener(null); return; }
             h.itemView.setOnLongClickListener(v -> {
                 PopupMenu m = new PopupMenu(requireContext(), h.name);

@@ -33,8 +33,16 @@ device settings.
 
 ## Mods
 
-Mods are files you choose to add. They change how the app looks, contain no
-code, and can't read or send your data.
+Mods are files you choose to add. They change how the app looks. Some
+draw their own Today screen: those can see your exercises, this week and today's
+food totals, and tick exercises when you tap. No mod can go online or send your
+data anywhere.
+
+## Automatic backups
+
+The app keeps copies of its data from the last few days, and from before you add
+a mod with its own screen. They stay in the app's private storage on your phone.
+"Clear all data" deletes them too.
 
 ## Sharing workouts
 

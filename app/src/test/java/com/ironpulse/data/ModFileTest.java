@@ -29,12 +29,12 @@ public class ModFileTest {
 
     @Test public void examplesInTheRepoLoad() throws Exception {
         File dir = new File("../mods");
-        File[] files = dir.listFiles((d, n) -> n.endsWith(".json"));
+        File[] files = dir.listFiles((d, n) -> n.matches(".*\\.(json|html)"));
         assertNotNull(dir.getAbsolutePath(), files);
-        assertTrue(files.length >= 4);
+        assertTrue(files.length >= 6);
         for (File f : files) {
             Mod m = ModFile.parse(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
-            assertEquals(f.getName(), m.id + ".json");
+            assertEquals(f.getName(), m.id + (m.screens == null ? ".json" : ".html"));
         }
     }
 
@@ -44,6 +44,47 @@ public class ModFileTest {
         for (Map.Entry<String, List<String>> e : ModFile.STYLES.entrySet()) { words.add(e.getKey()); words.addAll(e.getValue()); }
         for (Map.Entry<String, List<String>> e : ModFile.PAGES.entrySet()) { words.add(e.getKey()); words.addAll(e.getValue()); }
         for (String w : words) assertTrue("docs/MODS.md is missing " + w, guide.contains("`" + w + "`"));
+    }
+
+    private static String page(String settings) {
+        return "<!doctype html>\n<script type='application/json' id='mod'>" + settings + "</script><p>Hi \u2028 \ud83d\udcaa</p>";
+    }
+
+    @Test public void aWebPageWithSettingsIsAScreenMod() throws Exception {
+        String html = page(mod("my-screen", THEME));
+        Mod m = ModFile.parse(html);
+        assertEquals(html, m.screens.get("today"));
+        assertNotNull(m.theme);
+        assertEquals(html, ModFile.parse(ModFile.toJson(m)).screens.get("today")); // shared as .json
+        assertEquals(html, ModFile.parse("\uFEFF" + html).screens.get("today").substring(1)); // saved by Notepad
+        ModFile.parse(page("{\"format\":1,\"id\":\"ab\",\"name\":\"A\"}")); // a screen alone is enough
+        refused("<p>Just a page</p>");
+        refused(page("null"));
+        refused(page("{oops"));
+        refused(page(mod("../etc", THEME)));
+        refused(mod("ab", "\"screens\":{\"settings\":\"<p>\"}")); // the way to turn mods off stays ours
+        refused(mod("ab", "\"screens\":{\"today\":\" \"}"));
+        refused(mod("ab", "\"screens\":{\"today\":null}"));
+    }
+
+    @Test public void theNewestScreenShowsUntilSwitchedOff() throws Exception {
+        List<Mod> mods = on("\"screens\":{\"today\":\"<p>A\"}", "\"screens\":{\"today\":\"<p>B\"}", THEME);
+        assertEquals("mod1", ModFile.screenMod(mods, "today").id);
+        ModFile.setEnabled(mods, mods.get(1), false);
+        assertEquals("mod0", ModFile.screenMod(mods, "today").id);
+        for (Mod m : mods) m.enabled = false;
+        assertNull(ModFile.screenMod(mods, "today"));
+        assertFalse(ModFile.anyOn(mods));
+    }
+
+    @Test public void theGuideListsEverythingAScreenCanUse() throws Exception {
+        String guide = new String(Files.readAllBytes(new File("../docs/MODS.md").toPath()), StandardCharsets.UTF_8);
+        String shell = new String(Files.readAllBytes(new File("src/main/assets/screen.html").toPath()), StandardCharsets.UTF_8);
+        java.util.regex.Matcher f = java.util.regex.Pattern.compile("(?m)^    (\\w+)\\(.*\\) \\{").matcher(shell);
+        int found = 0;
+        for (; f.find(); found++) assertTrue("docs/MODS.md is missing " + f.group(1), guide.contains("app." + f.group(1) + "("));
+        assertEquals(8, found);
+        assertTrue(shell.contains("/*THEME*/") && shell.contains("<!--MOD-->") && shell.contains("default-src 'none'"));
     }
 
     @Test public void refusesThingsThatArentMods() {

@@ -84,9 +84,10 @@ class SettingsTab {
         linkRow(c, "Export backup", "", host::exportData);
         linkRow(c, "Restore from backup", "", () ->
                 host.importPicker.launch(new String[]{"application/zip", "application/octet-stream"}));
+        linkRow(c, "Automatic backups", "", host::showAutoBackups);
         TextView clear = linkRow(c, "Clear all data", "", () -> new AlertDialog.Builder(host.requireContext())
             .setTitle("Clear All Data")
-            .setMessage("Are you sure? This will permanently delete ALL your workout, body, cardio, and PR data, and remove your mods.")
+            .setMessage("Are you sure? This will permanently delete ALL your workout, body, cardio, and PR data, your mods and the automatic backups.")
             .setPositiveButton("Yes, delete everything", (d, w) ->
                 new AlertDialog.Builder(host.requireContext())
                     .setTitle("Final Confirmation")

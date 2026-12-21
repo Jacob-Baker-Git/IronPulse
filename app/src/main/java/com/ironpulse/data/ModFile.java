@@ -12,6 +12,8 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Reads, checks and combines mods. Mods come from strangers, so everything is
@@ -30,6 +32,11 @@ public final class ModFile {
     public static final Map<String, List<String>> STYLES = new LinkedHashMap<>();
     /** Page → its sections in the app's own order. */
     public static final Map<String, List<String>> PAGES = new LinkedHashMap<>();
+    /** Pages a mod can replace with its own HTML. */
+    public static final List<String> SCREENS = Collections.singletonList("today");
+    /** The settings inside an .html mod: the same JSON as any other mod. */
+    private static final Pattern SETTINGS = Pattern.compile(
+            "<script\\b[^>]*\\bid=[\"']mod[\"'][^>]*>(.*?)</script>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
     /** Sections a mod can move but not hide: without them you couldn't log or fix anything. */
     private static final Map<String, List<String>> REQUIRED = new LinkedHashMap<>();
     static {
@@ -66,10 +73,19 @@ public final class ModFile {
         BadMod(String message) { super(message); }
     }
 
-    public static Mod parse(String json) throws BadMod {
+    /** Reads a .json mod, or an .html one: a Today screen with its settings inside. */
+    public static Mod parse(String text) throws BadMod {
+        String json = text, html = null;
+        if (text.replace("\uFEFF", "").trim().startsWith("<")) {
+            Matcher found = SETTINGS.matcher(text);
+            if (!found.find()) throw new BadMod("This web page isn't a mod: it has no settings block. See the guide.");
+            json = found.group(1);
+            html = text;
+        }
         Mod m;
         try { m = new Gson().fromJson(json, Mod.class); }
         catch (JsonParseException e) { throw new BadMod("This isn't a mod file, or it has a typo in it."); }
+        if (m != null && html != null) m.screens = new LinkedHashMap<>(Collections.singletonMap("today", html));
         check(m);
         return m;
     }
@@ -112,6 +128,11 @@ public final class ModFile {
             for (Map.Entry<String, List<String>> e : m.pages.entrySet()) {
                 known(e.getKey(), PAGES.keySet(), "page");
                 checkList(e.getValue(), PAGES.get(e.getKey()), "section on \"" + e.getKey() + "\"");
+            }
+        if (m.screens != null)
+            for (Map.Entry<String, String> e : m.screens.entrySet()) {
+                known(e.getKey(), SCREENS, "page a mod can replace");
+                text(e.getValue(), MAX_BYTES, "The screen for \"" + e.getKey() + "\"");
             }
         if (contents(m).isEmpty()) throw new BadMod("This mod doesn't change anything.");
     }
@@ -246,6 +267,13 @@ public final class ModFile {
         return out;
     }
 
+    /** The mod whose own screen replaces a page, or null. */
+    public static Mod screenMod(List<Mod> mods, String page) {
+        Mod found = null;
+        for (Mod m : mods) if (m.enabled && m.screens != null && m.screens.containsKey(page)) found = m;
+        return found;
+    }
+
     /** The sections to show on a page, in order. Required ones a mod left out go last. */
     public static List<String> sections(List<Mod> mods, String page) {
         List<String> out = new ArrayList<>(PAGES.get(page));
@@ -269,6 +297,11 @@ public final class ModFile {
         if (on && mods.remove(m)) mods.add(m);
     }
 
+    public static boolean anyOn(List<Mod> mods) {
+        for (Mod m : mods) if (m.enabled) return true;
+        return false;
+    }
+
     /** Short summary, e.g. "colours, style, page layouts". */
     public static String contents(Mod m) {
         List<String> parts = new ArrayList<>();
@@ -278,6 +311,7 @@ public final class ModFile {
         if (!empty(m.labels)) parts.add("tab names");
         if (!empty(m.icons)) parts.add("icons");
         if (!empty(m.pages)) parts.add("page layouts");
+        if (!empty(m.screens)) parts.add("its own Today screen");
         return String.join(", ", parts);
     }
 }

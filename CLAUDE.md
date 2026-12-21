@@ -31,13 +31,16 @@ accounts, no third-party SDKs: keep it that way. README.md has the architecture.
 - Put logic in `data/` classes without Android imports (`TrainingLog`,
   `StreakCalculator`, `SplitCheck`) and unit-test it.
 - A new data file needs entries in both `DATA_FILES` and `typeOf()` in `AppRepository`.
-- Mods are untrusted data, never code. `ModFile.check()` must cover every new field.
+- Mods are untrusted. Everything except `screens` is data, never code. `ModFile.check()` must cover every new field.
   `Mod` field names are the public file format (docs/MODS.md): don't rename them.
 - `ModTheme` uses Material's non-public `ColorResourcesOverride`: re-check themes
   when the Material version changes. Draw with colour resources, not hex values.
 - Only the visible name changed. Package, applicationId, FileProvider authority and
   theme names are still `ironpulse`; a new applicationId would be a separate app
   to phones and orphan existing data.
+- Screen mods run code, only inside `ModScreen`. The missing INTERNET permission is what
+  makes them safe: never add it without rethinking them. New actions go in `modAction`
+  (check the value; it's untrusted), `assets/screen.html`, `docs/preview.html` and MODS.md.
 - Mods change the UI/UX, not exercises (owner's decision). Workouts are shared as
   separate files (`WorkoutFile`). `ModFile.FEATURES` must match `Features.ALL`.
 - Sizes, corners and fonts come from theme attributes (`radiusCard`, `spacePage`…), so
@@ -53,10 +56,11 @@ accounts, no third-party SDKs: keep it that way. README.md has the architecture.
 - Mods are not yet tried on a real phone: check a theme mod, the file picker, sharing.
 - Not decided: the licence (there is no LICENSE file yet), the repo name, and the
   applicationId, which can't change after the first Play release.
-- Mod plan, agreed: 1) restyle mods (fonts, shapes, bar, icons, page layouts);
-  2) screen mods: whole screens in HTML/CSS/JS in a sealed box with a small allowed
-  API and no internet, Today first, plus automatic backup and "turn off all mods";
-  3) the website, with a screenshot for every mod.
+- Mod plan, agreed: 1) restyle mods (PR #4, merged); 2) screen mods: Today only so far,
+  with automatic backups and "Turn off all mods"; other pages can follow; 3) the website,
+  with a screenshot for every mod (`docs/preview.html` could be the start of that).
+- Robolectric has no real WebView: test screen mods by filling in `assets/screen.html` and
+  opening it in Chromium. The sealed page itself still needs trying on a phone.
 - Screenshots: Robolectric can't do the in-memory file or theme refresh behind mod themes,
   so it shows the normal colours. That's the simulator, not a bug. Try themes on a phone.
 - Suggested, not agreed:

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hold the app icon: a way out if a mod makes the app hard to use -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="mods_off"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/mods_off">
+        <intent
+            android:action="com.ironpulse.MODS_OFF"
+            android:targetPackage="com.ironpulse"
+            android:targetClass="com.ironpulse.ui.MainActivity"/>
+    </shortcut>
+</shortcuts>

@@ -18,12 +18,14 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.ironpulse.R;
 import com.ironpulse.data.AppRepository;
+import com.ironpulse.data.Backups;
 import com.ironpulse.data.ModFile;
 import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
 
+    private static final String MODS_OFF = "com.ironpulse.MODS_OFF"; // also in shortcuts.xml
     private static final String KEY_CURRENT = "current_feature";
     /** Bar items get equal widths up to this many; beyond it they keep a fixed width and scroll. */
     private static final int MAX_FITTED = 5;
@@ -38,6 +40,10 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Apply theme BEFORE super.onCreate and setContentView
         repo = AppRepository.get(this);
+        if (savedInstanceState == null) {
+            repo.backup(Backups.DAILY);
+            if (MODS_OFF.equals(getIntent().getAction())) repo.turnOffMods(); // hold the app icon
+        }
         ModTheme.apply(this, repo);
 
         super.onCreate(savedInstanceState);

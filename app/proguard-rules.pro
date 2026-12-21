@@ -15,3 +15,6 @@
 
 # Gson internals reflect on java.lang.reflect.Type hierarchies.
 -dontwarn sun.misc.Unsafe
+
+# Called by name from a screen mod's page
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }

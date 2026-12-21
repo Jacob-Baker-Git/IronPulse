@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Preview a screen mod</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 420px; margin: 24px auto; padding: 0 16px; }
+  iframe { width: 390px; max-width: 100%; height: 700px; border: 1px solid #888; border-radius: 24px; }
+  #log { white-space: pre-wrap; color: #666; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Preview a screen mod</h1>
+<p>Pick your mod's .html file. It runs here with made-up workouts, and stays on this computer. Pick it again after each change.</p>
+<p><input type="file" id="file" accept=".html"> <label><input type="checkbox" id="light"> Light mode</label></p>
+<iframe id="screen" sandbox="allow-scripts" title="Your mod"></iframe>
+<p id="log"></p>
+
+<script>
+// A stand-in for the app: the same functions as app/src/main/assets/screen.html, with sample data.
+function fakeApp() {
+  const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const monday = -((new Date().getDay() + 6) % 7);
+  const ex = (id, name, group, weight, sets, reps, done) => ({ id, name, group, weight, sets, reps, restSeconds: 90, setsDone: done ? sets : 0, done });
+  const data = {
+    date: iso(0), today: iso(0), title: "Push day", rest: false, streak: 4, unit: "kg",
+    exercises: [ex("a", "Bench Press", "Push", 60, 4, 6, true), ex("b", "Overhead Press", "Push", 40, 3, 8, false),
+      ex("c", "Lateral Raise", "Push", 8, 4, 15, false), ex("d", "Dips", "Push", 0, 3, 10, false)],
+    week: [...Array(7)].map((_, i) => ({ date: iso(monday + i), status: monday + i < 0 ? "done" : i === 6 ? "free" : "planned" })),
+    food: { calories: { eaten: 1480, goal: 2500 }, protein: { eaten: 92, goal: 160 }, carbs: { eaten: 150, goal: 280 }, fat: { eaten: 41, goal: 80 } }
+  };
+  const listeners = [], say = text => parent.postMessage(text, "*");
+  addEventListener("error", e => say("Error: " + e.message));
+  window.app = {
+    onChange(f) { listeners.push(f); f(data); },
+    tick(id, done = true) {
+      const e = data.exercises.find(x => x.id === id);
+      if (e) { e.done = done; listeners.forEach(f => f(data)); }
+      say((done ? "Ticked " : "Unticked ") + id);
+    }
+  };
+  for (const name of ["open", "edit", "add", "menu", "day", "page"]) app[name] = value => say("app." + name + "(" + (value ?? "") + ")");
+}
+
+const COLOURS = {
+  dark: "--background:#0A0C10;--card:#151A22;--panel:#1B212B;--text:#EEF1F5;--muted:#6B7686;--border:#232A36",
+  light: "--background:#F4F5F7;--card:#FFFFFF;--panel:#E0E4EA;--text:#1A1E2C;--muted:#5A6880;--border:#C0CAD6"
+};
+const file = document.getElementById("file"), light = document.getElementById("light"), log = document.getElementById("log");
+async function load() {
+  if (!file.files[0]) return;
+  log.textContent = "";
+  const mode = light.checked ? "light" : "dark", mod = await file.files[0].text();
+  document.getElementById("screen").srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; form-action 'none'; base-uri 'none'">
+<style>:root{color-scheme:${mode};${COLOURS[mode]};--accent:#3EE08F;--on-accent:#04140C;--radius:20px;--font:sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--background);color:var(--text);font-family:var(--font),sans-serif}</style>
+<script>(${fakeApp})()<\/script>${mod}`;
+}
+file.onchange = light.onchange = load;
+addEventListener("message", e => { if (e.source === document.getElementById("screen").contentWindow) log.textContent = e.data + "\n" + log.textContent; });
+</script>
+</body>
+</html>

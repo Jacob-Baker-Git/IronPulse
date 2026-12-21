@@ -13,6 +13,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.IronPulse"
         tools:targetApi="33">
+        <!-- Screen mods run in a WebView: no usage statistics or address checks sent to Google -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true"/>
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false"/>
         <activity android:name=".ui.MainActivity" android:exported="true"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
@@ -20,6 +23,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
         </activity>
         <activity android:name=".ui.ExerciseDetailActivity"
             android:screenOrientation="portrait"

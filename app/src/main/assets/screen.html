@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; form-action 'none'; base-uri 'none'">
+<style>
+:root { /*THEME*/ }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--background); color: var(--text); font-family: var(--font), sans-serif; }
+</style>
+<script>
+// What a screen mod can use. Documented in docs/MODS.md: keep them the same.
+window.app = (() => {
+  const listeners = [];
+  let data = null;
+  const send = (action, value) => __app.send(action, value == null ? "" : String(value));
+  window.__update = d => { data = d; listeners.forEach(f => f(d)); };
+  window.addEventListener("error", e => send("error", e.message + " (line " + e.lineno + ")"));
+  window.addEventListener("unhandledrejection", e => send("error", e.reason));
+  return {
+    onChange(f) { listeners.push(f); if (data) f(data); },
+    tick(id, done = true) { send(done ? "tick" : "untick", id); },
+    open(id) { send("open", id); },
+    edit(id) { send("edit", id); },
+    add() { send("add"); },
+    menu() { send("menu"); },
+    day(date) { send("day", date); },
+    page(name) { send("page", name); }
+  };
+})();
+</script>
+<!--MOD-->
