@@ -150,7 +150,9 @@ public class HistoryChartView extends View {
 
         if (needInitScroll && w > 0) { scrollPx = maxScroll(); needInitScroll = false; }
 
-        float padL = PAD_L, padB = 46f, padT = 28f, padR = PAD_R;
+        float padL = PAD_L, padB = 46f, padR = PAD_R;
+        // Scrollable charts keep a strip above the bars free for the swipe hint
+        float padT = values.size() > VISIBLE_BARS ? 68f : 28f;
         float chartW = w - padL - padR;
         float chartH = h - padT - padB;
         float barW = chartW / VISIBLE_BARS;
@@ -225,7 +227,7 @@ public class HistoryChartView extends View {
             if (!hasScrolled) {
                 textPaint.setTextSize(26f); textPaint.setTextAlign(Paint.Align.CENTER);
                 textPaint.setColor((textCol & 0x00FFFFFF) | 0x99000000);
-                canvas.drawText("‹  swipe to scroll history  ›", w / 2f, padT + chartH / 2f, textPaint);
+                canvas.drawText("‹  swipe to scroll history  ›", w / 2f, 28f, textPaint);
                 textPaint.setColor(textCol);
             }
         }

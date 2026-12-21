@@ -299,7 +299,7 @@ public class BodyFragment extends Fragment {
         goalContainer.addView(track);
 
         TextView hint = new TextView(requireContext());
-        hint.setText("To use the goal bar, enter your weights in More → Macros → \"Use Macro Preset Calculator\".");
+        hint.setText("To use the goal bar, enter your weights in Food → Daily targets → Calculator.");
         hint.setTextColor(themeColor(R.attr.colorTextMuted)); hint.setTextSize(11);
         hint.setPadding(0, 6, 0, 0);
         goalContainer.addView(hint);

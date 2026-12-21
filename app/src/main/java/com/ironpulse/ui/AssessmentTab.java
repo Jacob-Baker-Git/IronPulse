@@ -7,6 +7,8 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import com.ironpulse.R;
+import com.ironpulse.data.AppRepository;
+import com.ironpulse.data.SplitCheck;
 import com.ironpulse.model.ExerciseData;
 import java.util.*;
 
@@ -226,7 +228,14 @@ class AssessmentTab {
 
         r.score=Math.min(100,score);
         r.grade=r.score>=90?"A+":r.score>=80?"A":r.score>=70?"B+":r.score>=60?"B":r.score>=50?"C+":r.score>=40?"C":"D";
-        r.split=detectSplit(byDay,trainingDays);
+        List<Set<String>> dayGroups = new ArrayList<>();
+        for (List<ExerciseData> day : byDay.values()) {
+            if (day.isEmpty()) continue;
+            Set<String> groups = new HashSet<>();
+            for (ExerciseData ex : day) groups.add(AppRepository.classifyExercise(ex.getName()));
+            dayGroups.add(groups);
+        }
+        r.split=SplitCheck.detect(dayGroups);
         r.trainingDays=trainingDays; r.totalSets=totalSets; r.setsPerSession=setsPerSession;
         r.avgRest=(int)Math.round(avgRest);
         for (String g : new String[]{"Push","Pull","Legs","Arms","Core"}) {
@@ -255,59 +264,32 @@ class AssessmentTab {
         if (longRest>0) n.add(new Note(GOOD, longRest + " exercise" + (longRest==1?"":"s") + " with long rest (over 3 min) — fine for big lifts"));
         if (avgRest>=60&&avgRest<=180) n.add(new Note(GOOD, "Rest times are sensible (" + r.avgRest + " s average)"));
 
-        r.advice.addAll(splitAdvice(r.split, trainingDays, setsPerSession));
+        r.advice.addAll(splitAdvice(r.split, dayGroups, setsPerSession));
         return r;
     }
 
-    private String detectSplit(Map<java.time.DayOfWeek,List<ExerciseData>> byDay, int trainingDays) {
-        if (trainingDays==0) return "None";
-        long fbDays=byDay.values().stream().filter(day->{
-            boolean hp=day.stream().anyMatch(e->host.repo.classifyExercise(e.getName()).equals("Push"));
-            boolean hl=day.stream().anyMatch(e->host.repo.classifyExercise(e.getName()).equals("Legs"));
-            boolean hr=day.stream().anyMatch(e->host.repo.classifyExercise(e.getName()).equals("Pull"));
-            return hp&&hl&&hr;
-        }).count();
-        if (fbDays>=trainingDays-1&&trainingDays>0) return "Full Body";
-        long pushDays=byDay.values().stream().filter(day->
-            day.stream().anyMatch(e->host.repo.classifyExercise(e.getName()).equals("Push"))&&
-            day.stream().noneMatch(e->host.repo.classifyExercise(e.getName()).equals("Pull"))).count();
-        long pullDays=byDay.values().stream().filter(day->
-            day.stream().anyMatch(e->host.repo.classifyExercise(e.getName()).equals("Pull"))&&
-            day.stream().noneMatch(e->host.repo.classifyExercise(e.getName()).equals("Push"))).count();
-        if (pushDays>=1&&pullDays>=1&&trainingDays>=3) return "Push/Pull/Legs";
-        long upperDays=byDay.values().stream().filter(day->{
-            boolean upper=day.stream().anyMatch(e->{String cl=host.repo.classifyExercise(e.getName());return cl.equals("Push")||cl.equals("Pull")||cl.equals("Arms");});
-            boolean noLegs=day.stream().noneMatch(e->host.repo.classifyExercise(e.getName()).equals("Legs"));
-            return upper&&noLegs&&!day.isEmpty();
-        }).count();
-        long lowerDays=byDay.values().stream().filter(day->
-            day.stream().anyMatch(e->host.repo.classifyExercise(e.getName()).equals("Legs"))).count();
-        if (upperDays>=1&&lowerDays>=1) return "Upper/Lower";
-        return trainingDays<=3?"Bro Split / Custom":"Custom";
-    }
-
-    private List<String> splitAdvice(String split, int days, int sps) {
+    private List<String> splitAdvice(String split, List<Set<String>> dayGroups, int sps) {
+        int days = dayGroups.size();
         List<String> a = new ArrayList<>();
         switch (split) {
-            case "Push/Pull/Legs":
+            case SplitCheck.PPL:
                 a.add("PPL is excellent for intermediate lifters and up.");
                 if (days==6) a.add("6-day PPL is the optimal frequency for muscle growth.");
                 else if (days==3) a.add("3-day PPL hits each muscle once a week. A 6-day version doubles that.");
                 else a.add("Consider 6-day PPL for maximum frequency."); break;
-            case "Upper/Lower":
+            case SplitCheck.UPPER_LOWER:
                 a.add("Upper/Lower is highly efficient.");
                 if (days==4) a.add("4 days is the ideal balance of frequency and recovery.");
                 else a.add("Aim for 4 days to hit each muscle twice a week."); break;
-            case "Full Body":
+            case SplitCheck.FULL_BODY:
                 a.add("Full body suits beginners and strength athletes.");
                 if (days>=3) a.add(days + " full-body sessions give a good training frequency.");
                 if (sps>20) a.add("Sessions may run long — consider supersets."); break;
-            case "Bro Split / Custom":
+            case SplitCheck.BRO:
                 a.add("A bro split trains each muscle once a week, with lots of volume per session.");
                 a.add("Upper/Lower would hit each muscle twice a week for more growth."); break;
             default:
-                a.add("Custom split.");
-                a.add("Aim to hit each muscle twice a week for the best growth.");
+                a.addAll(SplitCheck.customAdvice(dayGroups));
         }
         a.add("");
         a.add("Log your sets on each exercise to track progressive overload.");
