@@ -1,4 +1,4 @@
-# OpenSource Gyms
+# ModMyGym
 
 _Formerly IronPulse._
 

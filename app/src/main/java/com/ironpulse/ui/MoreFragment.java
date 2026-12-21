@@ -107,14 +107,14 @@ public class MoreFragment extends Fragment {
     void exportData() {
         try {
             java.io.File zip = new java.io.File(requireContext().getCacheDir(),
-                    "opensource-gyms-backup-" + LocalDate.now() + ".zip");
+                    "modmygym-backup-" + LocalDate.now() + ".zip");
             repo.awaitPendingSaves();
             int added = Backups.write(requireContext().getFilesDir(), zip);
             if (added == 0) {
                 Toast.makeText(requireContext(), "Nothing to export yet", Toast.LENGTH_SHORT).show();
                 return;
             }
-            SharedFiles.share(requireContext(), zip, "application/zip", "Export OpenSource Gyms data");
+            SharedFiles.share(requireContext(), zip, "application/zip", "Export ModMyGym data");
         } catch (Exception e) {
             Toast.makeText(requireContext(), "Export failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
@@ -165,7 +165,7 @@ public class MoreFragment extends Fragment {
         }
         if (restored.isEmpty()) {
             deleteDir(stage);
-            Toast.makeText(requireContext(), "No OpenSource Gyms data found in that file", Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), "No ModMyGym data found in that file", Toast.LENGTH_LONG).show();
             return;
         }
         // Let queued saves from the current data finish so none lands on top of the import
