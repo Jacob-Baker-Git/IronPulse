@@ -1,14 +1,14 @@
-# OpenSource Gyms Privacy Policy
+# ModMyGym Privacy Policy
 
 _Last updated: 21 December 2026_
 
-OpenSource Gyms is a workout, nutrition, and body tracking app. This policy explains
+ModMyGym is a workout, nutrition, and body tracking app. This policy explains
 what data the app handles and where it goes. The short version: **everything
 stays on your device.**
 
 ## Data the app stores
 
-OpenSource Gyms stores the information you enter — workout plans, completed
+ModMyGym stores the information you enter — workout plans, completed
 exercises, logged sets, personal records, cardio sessions, body weight,
 food log and macro targets, sex (male/female, used for macro and
 body calculations), app preferences (theme, units, reminder time),

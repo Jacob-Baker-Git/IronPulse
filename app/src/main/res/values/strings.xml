@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OpenSource Gyms</string>
+    <string name="app_name">ModMyGym</string>
     <string name="mods_off">Turn off all mods</string>
 </resources>

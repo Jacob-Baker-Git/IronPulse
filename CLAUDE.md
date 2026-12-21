@@ -1,4 +1,4 @@
-# OpenSource Gyms (formerly IronPulse) — notes for Claude
+# ModMyGym (formerly OpenSource Gyms, before that IronPulse) — notes for Claude
 
 Vision: a free, open-source app anyone can change with mods, plus a website (not
 built yet) to upload and download them.
@@ -53,14 +53,17 @@ accounts, no third-party SDKs: keep it that way. README.md has the architecture.
   mods) are merged. #3 contained #2.
 - Not on Google Play yet. The upload key in old git history is public: create a
   new one before the first release, never use the old one, never commit the new one.
-- Mods are not yet tried on a real phone: check a theme mod, the file picker, sharing.
+- The owner tried the example mods on an emulator (Android 15) and said they all work. Still to try
+  on a real phone.
+- "ModMyGym" is the working name ("exercise your way"): a quick web search found no fitness
+  app using it, but Google Play, domains and trademarks are unchecked.
 - Not decided: the licence (there is no LICENSE file yet), the repo name, and the
   applicationId, which can't change after the first Play release.
 - Mod plan, agreed: 1) restyle mods (PR #4, merged); 2) screen mods: Today only so far,
   with automatic backups and "Turn off all mods"; other pages can follow; 3) the website,
   with a screenshot for every mod (`docs/preview.html` could be the start of that).
 - Robolectric has no real WebView: test screen mods by filling in `assets/screen.html` and
-  opening it in Chromium. The sealed page itself still needs trying on a phone.
+  opening it in Chromium.
 - Screenshots: Robolectric can't do the in-memory file or theme refresh behind mod themes,
   so it shows the normal colours. That's the simulator, not a bug. Try themes on a phone.
 - Suggested, not agreed:
