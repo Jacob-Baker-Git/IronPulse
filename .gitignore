@@ -13,3 +13,8 @@ local.properties
 
 # Brainstorm mockups (local only)
 .superpowers/
+
+# Website
+/website/node_modules/
+/website/dist/
+!/website/pictures/*.png

@@ -16,3 +16,14 @@ jobs:
           java-version: 17
           cache: gradle
       - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+        working-directory: website
+      - run: node build.mjs
+        working-directory: website
