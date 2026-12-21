@@ -19,6 +19,8 @@ public class ExerciseData {
     private int restSeconds;
     /** Weekdays this exercise recurs on (DayOfWeek names). Defaults to addedDate's day. */
     private List<String> days;
+    /** Day name → ISO date it joined the plan, for days added after creation. */
+    private Map<String,String> daysSince;
 
     public ExerciseData(String name, String weightStr, String reps, int restSeconds, LocalDate addedDate) {
         this.id=UUID.randomUUID().toString();
@@ -28,6 +30,19 @@ public class ExerciseData {
         parseWeight(weightStr);
     }
     public ExerciseData(String name, String weightStr, String reps, int restSeconds) { this(name,weightStr,reps,restSeconds,LocalDate.now()); }
+
+    /** Frozen copy (same id) for the completion record, so later plan edits can't rewrite it. */
+    public ExerciseData snapshot() {
+        ExerciseData c = new ExerciseData(name, getWeight(), getReps(), restSeconds, addedDate);
+        c.id = id;
+        return c;
+    }
+
+    /** Same exercise = same id: a completion snapshot equals the live exercise it came from. */
+    @Override public boolean equals(Object o) {
+        return o instanceof ExerciseData && Objects.equals(id, ((ExerciseData) o).id);
+    }
+    @Override public int hashCode() { return Objects.hashCode(id); }
 
     /**
      * Repairs instances deserialized from older JSON: assigns a missing id and
@@ -90,8 +105,35 @@ public class ExerciseData {
     public void setDays(Collection<DayOfWeek> newDays) {
         if (newDays == null || newDays.isEmpty()) return;
         Set<DayOfWeek> ordered = EnumSet.copyOf(newDays);
-        days = new ArrayList<>();
-        for (DayOfWeek d : ordered) days.add(d.name());
+        // Build then assign: the save thread may be iterating the old list
+        List<String> names = new ArrayList<>();
+        for (DayOfWeek d : ordered) names.add(d.name());
+        days = names;
+    }
+
+    /**
+     * Changes the weekdays from {@code from} onwards. Newly added days only count
+     * from then, so past weeks don't turn into missed workouts.
+     */
+    public void setDays(Collection<DayOfWeek> newDays, LocalDate from) {
+        if (newDays == null || newDays.isEmpty()) return;
+        Set<DayOfWeek> before = getDays();
+        Map<String,String> since = new HashMap<>();
+        for (DayOfWeek d : newDays) {
+            String known = daysSince == null ? null : daysSince.get(d.name());
+            if (!before.contains(d)) since.put(d.name(), from.toString());
+            else if (known != null) since.put(d.name(), known);
+        }
+        daysSince = since;
+        setDays(newDays);
+    }
+
+    /** Whether the plan includes this exercise on {@code date}. */
+    public boolean isScheduledOn(LocalDate date) {
+        if (addedDate == null || addedDate.isAfter(date)) return false;
+        if (!getDays().contains(date.getDayOfWeek())) return false;
+        String since = daysSince == null ? null : daysSince.get(date.getDayOfWeek().name());
+        return since == null || since.compareTo(date.toString()) <= 0; // ISO dates sort as text
     }
 
     /** "Mon, Thu" — for delete prompts and card labels. */

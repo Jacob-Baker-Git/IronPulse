@@ -13,6 +13,12 @@ public class SetLog {
         this.date=date; this.exerciseId=exerciseId; this.exerciseName=exerciseName; this.setNumber=setNumber;
         this.weightKg=weightKg; this.reps=reps; this.isBodyweight=isBodyweight;
     }
+    public SetLog withNumber(int n) {
+        return new SetLog(date, exerciseId, exerciseName, n, weightKg, reps, isBodyweight);
+    }
+    public SetLog withResult(double kg, int newReps, boolean bodyweight) {
+        return new SetLog(date, exerciseId, exerciseName, setNumber, kg, newReps, bodyweight);
+    }
     public LocalDate getDate() { return date; }
     public String getExerciseName() { return exerciseName; }
     public void setExerciseName(String n) { this.exerciseName=n; }

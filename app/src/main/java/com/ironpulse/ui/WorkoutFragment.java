@@ -546,7 +546,7 @@ public class WorkoutFragment extends Fragment {
                 ex.setWeight(Units.inputToKgString(wF.getText().toString()));
                 ex.setReps(pi(sF.getText().toString(), 3) + "x" + pi(rF.getText().toString(), 10));
                 ex.setRestSeconds(pi(restF.getText().toString(), 90));
-                ex.setDays(selectedDays(boxes, ex.getDayOfWeek()));
+                ex.setDays(selectedDays(boxes, ex.getDayOfWeek()), LocalDate.now());
                 repo.renameExercise(ex, nameF.getText().toString()); // saves internally
                 repo.saveAsync(); refreshDateStrip(); refreshExercises();
             }).setNegativeButton("Cancel", null).show();

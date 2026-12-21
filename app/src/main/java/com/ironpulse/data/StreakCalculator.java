@@ -36,16 +36,11 @@ public final class StreakCalculator {
     }
 
     /**
-     * The streak that WOULD exist if today were completed — walks back from
-     * yesterday exactly like computeStreak walks back from today. Used for
-     * "X day streak — complete today to extend!".
+     * The chain that completing today would extend (to this + 1) — walks back
+     * from yesterday exactly as computeStreak does. Used for "finish to make it N days".
      */
     public static int computePotentialStreak(LocalDate today, Schedule s) {
-        LocalDate yesterday = today.minusDays(1);
-        if (s.isRestWeekday(yesterday)) return 0;
-        if (!s.hasPlanned(yesterday)) return 0;
-        if (!s.isComplete(yesterday)) return 0;
-        return 1 + walkBack(today, 2, s);
+        return walkBack(today, 1, s); // rest days are skipped here too
     }
 
     /** Counts completed days walking back from today-minus-startOffset. */

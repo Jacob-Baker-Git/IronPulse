@@ -55,6 +55,7 @@ public class QuickLogReceiver extends BroadcastReceiver {
 
         if (logged >= target) {
             repo.markComplete(date, ex, true); // saves internally
+            com.ironpulse.data.Achievements.checkAndUnlock(repo);
             RestTimerState.clear();
             RestNotifier.cancelAlarm(ctx);
             RestNotifier.postAllDone(ctx, b,

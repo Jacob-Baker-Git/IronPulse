@@ -163,7 +163,7 @@ public class HistoryFragment extends Fragment {
             LocalDate d = m.atDay(day);
             boolean hasPlan = !repo.getExercisesForDate(d).isEmpty();
             boolean hasDone = !repo.completed.getOrDefault(d, Collections.emptyList()).isEmpty();
-            if (repo.isRestWeekday(d))      statuses[day - 1] = MonthHeatmapView.REST;
+            if (repo.isRestWeekday(d) && !repo.isDateComplete(d)) statuses[day - 1] = MonthHeatmapView.REST;
             else if (d.isAfter(today))      statuses[day - 1] = hasPlan ? MonthHeatmapView.PLANNED : MonthHeatmapView.EMPTY;
             else if (d.isEqual(today))      statuses[day - 1] = !hasPlan ? MonthHeatmapView.EMPTY
                     : repo.isDateComplete(d) ? MonthHeatmapView.COMPLETE : MonthHeatmapView.PLANNED;

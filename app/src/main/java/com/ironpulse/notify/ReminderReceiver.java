@@ -28,8 +28,9 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (!Notifications.canPost(ctx)) return;
 
         Notifications.ensureChannels(ctx);
-        int remaining = planned.size()
-                - repo.completed.getOrDefault(today, java.util.Collections.emptyList()).size();
+        List<ExerciseData> left = new java.util.ArrayList<>(planned);
+        left.removeAll(repo.completed.getOrDefault(today, java.util.Collections.emptyList()));
+        int remaining = left.size();
         PendingIntent open = PendingIntent.getActivity(ctx, 0,
                 ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName()),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

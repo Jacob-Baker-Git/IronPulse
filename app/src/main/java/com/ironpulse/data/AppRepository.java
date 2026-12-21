@@ -16,6 +16,36 @@ public class AppRepository {
             "rest_days.json","custom_splits.json","completed.json","foods.json",
             "foodlog.json","prefs.json","achievements.json"};
 
+    private static Type typeOf(String file) {
+        switch (file) {
+            case "exercises.json": return new TypeToken<List<ExerciseData>>(){}.getType();
+            case "body.json": return new TypeToken<List<BodyWeightEntry>>(){}.getType();
+            case "achievements.json": return new TypeToken<Map<String,String>>(){}.getType();
+            case "records.json": return new TypeToken<List<RecordData>>(){}.getType();
+            case "cardio.json": return new TypeToken<List<CardioEntry>>(){}.getType();
+            case "setlogs.json": return new TypeToken<List<SetLog>>(){}.getType();
+            case "rest_days.json": return new TypeToken<List<String>>(){}.getType();
+            case "custom_splits.json": return new TypeToken<List<List<String>>>(){}.getType();
+            case "completed.json": return new TypeToken<Map<String,List<String>>>(){}.getType();
+            case "foods.json": return new TypeToken<List<Food>>(){}.getType();
+            case "foodlog.json": return new TypeToken<Map<String,List<Food>>>(){}.getType();
+            case "prefs.json": return new TypeToken<Map<String,Object>>(){}.getType();
+            default: throw new IllegalArgumentException(file);
+        }
+    }
+
+    private static Gson newGson() {
+        return new GsonBuilder()
+                .registerTypeAdapter(LocalDate.class, new LocalDateAdapter())
+                .registerTypeAdapter(DayOfWeek.class, new DayOfWeekAdapter())
+                .create(); // compact: every change rewrites these files
+    }
+
+    /** Parses a backup file exactly as {@link #load} would; throws if it couldn't be loaded. */
+    public static void validate(String file, Reader r) {
+        if (newGson().fromJson(r, typeOf(file)) == null) throw new JsonSyntaxException(file + " is empty");
+    }
+
     private static AppRepository instance;
     private final Context context;
     private final Gson gson;
@@ -56,10 +86,7 @@ public class AppRepository {
 
     private AppRepository(Context ctx) {
         this.context = ctx.getApplicationContext();
-        this.gson = new GsonBuilder()
-                .registerTypeAdapter(LocalDate.class, new LocalDateAdapter())
-                .registerTypeAdapter(DayOfWeek.class, new DayOfWeekAdapter())
-                .create(); // compact: every change rewrites these files
+        this.gson = newGson();
         load();
     }
 
@@ -72,15 +99,7 @@ public class AppRepository {
     public static void invalidate() { instance = null; }
 
     public List<ExerciseData> getExercisesForDate(LocalDate date) {
-        List<ExerciseData> result = new ArrayList<>();
-        for (ExerciseData ex : exercises) {
-            LocalDate added = ex.getAddedDate();
-            // Only show from addedDate onwards (never before the exercise was created)
-            if (added == null || added.isAfter(date)) continue;
-            // Recurs weekly on every selected weekday (default: the day it was added)
-            if (ex.getDays().contains(date.getDayOfWeek())) result.add(ex);
-        }
-        return result;
+        return TrainingLog.plannedOn(exercises, date);
     }
 
     public boolean isRestDay(LocalDate date) {
@@ -95,23 +114,27 @@ public class AppRepository {
     }
 
     public boolean isDateComplete(LocalDate date) {
-        List<ExerciseData> planned = getExercisesForDate(date);
-        if (planned.isEmpty()) return false;
-        List<ExerciseData> done = completed.getOrDefault(date, Collections.emptyList());
-        return done.containsAll(planned);
+        return TrainingLog.isComplete(getExercisesForDate(date),
+                completed.getOrDefault(date, Collections.emptyList()), date.isBefore(LocalDate.now()));
     }
 
     public void markComplete(LocalDate date, ExerciseData ex, boolean done) {
         List<ExerciseData> list = completed.computeIfAbsent(date, d -> new ArrayList<>());
-        if (done) { if (!list.contains(ex)) list.add(ex); } else list.remove(ex);
+        // A snapshot, not the live exercise: past days keep the weight and reps of that day
+        if (done) { if (!list.contains(ex)) list.add(ex.snapshot()); } else list.remove(ex);
+        if (list.isEmpty()) completed.remove(date); // an unticked day is not a training day
         saveAsync();
     }
 
     /** Adapter feeding live plan data into the pure, unit-tested streak rules. */
     private final StreakCalculator.Schedule schedule = new StreakCalculator.Schedule() {
-        @Override public boolean hasPlanned(LocalDate d) { return !getExercisesForDate(d).isEmpty(); }
+        @Override public boolean hasPlanned(LocalDate d) { return !getExercisesForDate(d).isEmpty() || isDateComplete(d); }
         @Override public boolean isComplete(LocalDate d) { return isDateComplete(d); }
-        @Override public boolean isRestWeekday(LocalDate d) { return AppRepository.this.isRestWeekday(d); }
+        @Override public boolean isRestWeekday(LocalDate d) {
+            // A past day that was trained counts, even if its weekday has become a rest day since
+            return AppRepository.this.isRestWeekday(d)
+                    && !(d.isBefore(LocalDate.now()) && isDateComplete(d));
+        }
     };
 
     public int computeStreak() {
@@ -136,19 +159,37 @@ public class AppRepository {
      */
     public RecordData checkForNewPR(String exerciseName, double wKg) {
         if (wKg <= 0) return null;
-        for (RecordData r : records) {
-            if (!r.getName().equalsIgnoreCase(exerciseName)) continue;
-            double prev = 0;
-            try { prev = Double.parseDouble(r.getWeight().replaceAll("[^0-9.]", "")); }
-            catch (Exception ignored) {}
-            if (wKg > prev) {
-                r.setWeight(wKg == Math.floor(wKg)
-                        ? String.valueOf((int) wKg) : String.valueOf(wKg));
-                return r;
-            }
-            return null; // one record per lift
-        }
+        for (RecordData r : records)
+            if (r.getName().equalsIgnoreCase(exerciseName))
+                return r.raiseTo(wKg) ? r : null; // one record per lift
         return null;
+    }
+
+    /** Corrects a logged set, taking back any PR the old value had set. */
+    public void replaceSet(SetLog old, SetLog updated) {
+        int i = setLogs.indexOf(old);
+        if (i < 0) return;
+        setLogs.set(i, updated);
+        recomputeRecord(old.getExerciseName());
+        checkForNewPR(updated.getExerciseName(), updated.isBodyweight() ? 0 : updated.getWeightKg());
+        saveAsync();
+    }
+
+    /** Deletes a logged set; the exercise is unticked if that takes it below target. */
+    public void deleteSet(ExerciseData ex, SetLog set, int targetSets) {
+        int before = TrainingLog.setsFor(setLogs, ex, set.getDate()).size();
+        TrainingLog.deleteSet(setLogs, ex, set);
+        recomputeRecord(set.getExerciseName());
+        if (before == targetSets) markComplete(set.getDate(), ex, false); // saves internally
+        else saveAsync();
+    }
+
+    private void recomputeRecord(String lift) {
+        for (RecordData r : records)
+            if (r.getName().equalsIgnoreCase(lift)) {
+                r.recompute(TrainingLog.bestWeightKg(setLogs, lift));
+                return;
+            }
     }
 
     /** Renames an exercise and carries its logged-set history and PR along with it. */
@@ -160,14 +201,13 @@ public class AppRepository {
         ex.setName(newName.trim());
         String nu = ex.getName(); // as cleaned by the model
         for (SetLog s : mine) { s.setExerciseName(nu); s.setExerciseId(ex.getId()); }
+        for (List<ExerciseData> day : completed.values())
+            for (ExerciseData done : day) if (done.equals(ex)) done.setName(nu);
         boolean newHasRecord = false;
         for (RecordData r : records) if (r.getName().equalsIgnoreCase(nu)) newHasRecord = true;
         if (!newHasRecord)
-            for (int i = 0; i < records.size(); i++)
-                if (records.get(i).getName().equalsIgnoreCase(old)) {
-                    records.set(i, new RecordData(nu, records.get(i).getWeight()));
-                    break;
-                }
+            for (RecordData r : records)
+                if (r.getName().equalsIgnoreCase(old)) { r.setName(nu); break; }
         saveAsync();
     }
 
@@ -212,12 +252,7 @@ public class AppRepository {
         final Map<String,List<String>> compSnap = new HashMap<>();
         for (Map.Entry<LocalDate,List<ExerciseData>> e : completed.entrySet()) {
             List<String> names = new ArrayList<>();
-            // Full data so deleted-exercise history can be reconstructed after restart:
-            // name|addedDate|weight|reps|restSeconds|id
-            for (ExerciseData ex : e.getValue())
-                names.add(ex.getName().replace("|","/")+"|"+ex.getAddedDate()+"|"
-                        +(ex.isBodyweight()?"BW":ex.getWeight())+"|"+ex.getReps()+"|"+ex.getRestSeconds()
-                        +"|"+ex.getId());
+            for (ExerciseData ex : e.getValue()) names.add(TrainingLog.encode(ex));
             compSnap.put(e.getKey().toString(), names);
         }
         final List<Food> foodsSnap = new ArrayList<>(savedFoods);
@@ -261,68 +296,47 @@ public class AppRepository {
     }
 
     private void load() {
-        List<ExerciseData> ex=loadJson("exercises.json",new TypeToken<List<ExerciseData>>(){}.getType());
+        List<ExerciseData> ex=loadJson("exercises.json");
         if (ex!=null) exercises.addAll(ex);
         // Migrate pre-id / string-reps records in place
         for (ExerciseData e : exercises) e.normalize();
-        List<BodyWeightEntry> bw=loadJson("body.json",new TypeToken<List<BodyWeightEntry>>(){}.getType());
+        List<BodyWeightEntry> bw=loadJson("body.json");
         if (bw!=null) bodyEntries.addAll(bw);
-        Map<String,String> ach=loadJson("achievements.json",new TypeToken<Map<String,String>>(){}.getType());
+        Map<String,String> ach=loadJson("achievements.json");
         if (ach!=null) achievements.putAll(ach);
-        List<RecordData> rec=loadJson("records.json",new TypeToken<List<RecordData>>(){}.getType());
+        List<RecordData> rec=loadJson("records.json");
         if (rec!=null) records.addAll(rec);
-        List<CardioEntry> card=loadJson("cardio.json",new TypeToken<List<CardioEntry>>(){}.getType());
+        List<CardioEntry> card=loadJson("cardio.json");
         if (card!=null) cardio.addAll(card);
-        List<SetLog> sl=loadJson("setlogs.json",new TypeToken<List<SetLog>>(){}.getType());
+        List<SetLog> sl=loadJson("setlogs.json");
         if (sl!=null) setLogs.addAll(sl);
         attachLegacySetLogs();
-        List<String> rd=loadJson("rest_days.json",new TypeToken<List<String>>(){}.getType());
+        List<String> rd=loadJson("rest_days.json");
         if (rd!=null) for (String s:rd) { try { restDays.add(java.time.DayOfWeek.valueOf(s)); } catch(Exception ignored) {} }
-        List<List<String>> cs=loadJson("custom_splits.json",new TypeToken<List<List<String>>>(){}.getType());
+        List<List<String>> cs=loadJson("custom_splits.json");
         if (cs!=null) customSplits.addAll(cs);
-        Map<String,List<String>> comp=loadJson("completed.json",new TypeToken<Map<String,List<String>>>(){}.getType());
+        Map<String,List<String>> comp=loadJson("completed.json");
         if (comp!=null) {
             for (Map.Entry<String,List<String>> e:comp.entrySet()) {
                 try {
                     LocalDate date=LocalDate.parse(e.getKey());
-                    List<ExerciseData> dayEx=new ArrayList<>(getExercisesForDate(date));
                     List<ExerciseData> doneList=new ArrayList<>();
-                    for (String pair:e.getValue()) {
-                        String[] parts=pair.split("\\|"); if (parts.length<2) continue;
-                        String nm=parts[0]; LocalDate ad=LocalDate.parse(parts[1]);
-                        String id=parts.length>=6?parts[5]:null;
-                        // Consume the match so duplicate names each map to a distinct instance.
-                        // Stable id wins (rename-proof); name+addedDate covers old snapshots.
-                        boolean matched=false;
-                        for (Iterator<ExerciseData> it=dayEx.iterator(); it.hasNext();) {
-                            ExerciseData x=it.next();
-                            boolean hit = id!=null ? id.equals(x.getId())
-                                    : x.getName().equals(nm)&&x.getAddedDate().equals(ad);
-                            if (hit) { doneList.add(x); it.remove(); matched=true; break; }
-                        }
-                        // No live match — exercise was deleted. Reconstruct a placeholder
-                        // from the extended format (name|addedDate|weight|reps|rest) so
-                        // History keeps showing its volume data.
-                        if (!matched && parts.length>=5) {
-                            try {
-                                ExerciseData ph=new ExerciseData(nm, parts[2], parts[3],
-                                        Integer.parseInt(parts[4]), ad);
-                                ph.setId(id); // keeps its set logs attached
-                                doneList.add(ph);
-                            } catch(Exception ignored){}
-                        }
+                    Set<String> usedIds=new HashSet<>();
+                    for (String entry:e.getValue()) {
+                        ExerciseData done=TrainingLog.decode(entry, exercises, usedIds);
+                        if (done!=null) doneList.add(done);
                     }
                     if (!doneList.isEmpty()) completed.put(date,doneList);
                 } catch(Exception ignored){}
             }
         }
-        List<Food> sf=loadJson("foods.json",new TypeToken<List<Food>>(){}.getType());
+        List<Food> sf=loadJson("foods.json");
         if (sf!=null) savedFoods.addAll(sf);
-        Map<String,List<Food>> fl=loadJson("foodlog.json",new TypeToken<Map<String,List<Food>>>(){}.getType());
+        Map<String,List<Food>> fl=loadJson("foodlog.json");
         if (fl!=null) for (Map.Entry<String,List<Food>> e:fl.entrySet()) {
             try { foodLog.put(LocalDate.parse(e.getKey()), new ArrayList<>(e.getValue())); } catch(Exception ignored){}
         }
-        Map<String,Object> prefs=loadJson("prefs.json",new TypeToken<Map<String,Object>>(){}.getType());
+        Map<String,Object> prefs=loadJson("prefs.json");
         if (prefs!=null) {
             Object h=prefs.get("heightCm"); if (h instanceof Number) heightCm=((Number)h).doubleValue();
             Object sw=prefs.get("startWeightKg"); if (sw instanceof Number) startWeightKg=((Number)sw).doubleValue();
@@ -395,35 +409,44 @@ public class AppRepository {
         return sum;
     }
 
+    /** What each file holds on disk — only touched on the io thread. */
+    private final Map<String,String> lastWritten = new HashMap<>();
+
     private <T> void saveJson(String filename, T data) {
-        // Write to a temp file then rename so a crash mid-write can never
-        // corrupt (and therefore lose) the existing data file.
+        String json = gson.toJson(data);
+        if (json.equals(lastWritten.get(filename))) return; // most saves change one file of twelve
+        // Write to a temp file, flush it to disk, then rename, so neither a crash
+        // nor a power cut mid-write can lose the existing data file.
         File target=new File(context.getFilesDir(),filename);
         File tmp=new File(context.getFilesDir(),filename+".tmp");
-        try (Writer w=new FileWriter(tmp)) { gson.toJson(data,w); }
+        try (FileOutputStream out=new FileOutputStream(tmp)) {
+            out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.getFD().sync();
+        }
         catch(IOException e) {
             android.util.Log.e("IronPulse","Failed to save "+filename,e);
             tmp.delete(); return;
         }
         if (!tmp.renameTo(target)) {
             target.delete();
-            if (!tmp.renameTo(target))
+            if (!tmp.renameTo(target)) {
                 android.util.Log.e("IronPulse","Failed to replace "+filename);
+                return;
+            }
         }
+        lastWritten.put(filename, json);
     }
 
-    private <T> T loadJson(String filename, Type type) {
+    private <T> T loadJson(String filename) {
         File f=new File(context.getFilesDir(),filename);
         if (!f.exists()) return null;
-        try (Reader r=new FileReader(f)) { return gson.fromJson(r,type); }
-        catch(JsonSyntaxException e) {
-            // Set aside, never delete — the data may still be recoverable by hand
-            android.util.Log.e("IronPulse","Corrupt JSON in "+filename+" — moved to .corrupt",e);
+        try (Reader r=new FileReader(f)) { return gson.fromJson(r,typeOf(filename)); }
+        catch(Exception e) {
+            // Any failure, not just bad syntax (a malformed date isn't one): the next
+            // save would overwrite the file. Set it aside so it can be recovered by hand.
+            android.util.Log.e("IronPulse","Failed to load "+filename+" — moved to .corrupt",e);
             File bad=new File(context.getFilesDir(),filename+".corrupt");
             bad.delete(); f.renameTo(bad); return null;
-        } catch(Exception e) {
-            android.util.Log.e("IronPulse","Failed to load "+filename,e);
-            return null;
         }
     }
 }

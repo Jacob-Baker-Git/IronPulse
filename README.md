@@ -12,7 +12,7 @@ themselves, or through Android's own system backup if the user has it turned on.
 ## Features
 
 - **Workout plans** — exercises scheduled across weekdays, with rest days, custom split templates and a dynamic date timeline
-- **Set logging** — per-set weight and reps, with a rest timer that keeps running when the app is closed
+- **Set logging** — per-set weight and reps, editable afterwards, extra sets beyond the plan, with a rest timer that keeps running when the app is closed
 - **Split assessment** — scores your weekly programme out of 100 on push/pull/legs balance, sets per session, training days and rest periods, then explains the score
 - **Progress** — history charts (training volume or estimated 1RM), a month heatmap, personal records, and a body-weight trend against a goal
 - **Macros** — daily targets, quick-add foods, a macro preset calculator and a 30-day calories-vs-goal chart
@@ -34,7 +34,7 @@ No dependency injection framework, no charting library, no Room. 40 classes,
 ```
 com.ironpulse
   data/      AppRepository (singleton, Gson persistence), StreakCalculator,
-             Achievements, Units, LocalDate/DayOfWeek type adapters
+             TrainingLog, Achievements, Units, LocalDate/DayOfWeek type adapters
   model/     ExerciseData, SetLog, BodyWeightEntry, CardioEntry, RecordData, Food
   notify/    reminders, rest timer, quick-log action, boot receiver
   ui/        MainActivity + custom bottom bar, feature pages, 4 custom Canvas views
@@ -95,19 +95,23 @@ next rest without opening the app, and the exercise screen recounts on resume.
 
 ## Testing
 
-28 JUnit tests, run on the JVM with no emulator:
+JUnit tests, run on the JVM with no emulator:
 
 ```bash
 ./gradlew test
 ```
 
 They cover the streak rules (rest-day skips, the six-skip cap, the
-potential-streak invariant), `ExerciseData` parsing and the migration from the
+potential-streak invariant), that editing or deleting a plan leaves past days
+alone, correcting logged sets and the PRs they set, `ExerciseData` parsing and the migration from the
 legacy `"3x10"` sets string to canonical integers, and unit-conversion
 round-trips. These are the parts where a silent regression would corrupt stored
 data or quietly show the wrong number — the UI is verified by hand.
 
 ## Building
+
+Needs JDK 17 or newer. If your default Java is older, set `org.gradle.java.home` in
+`~/.gradle/gradle.properties` (per machine), not in this repo.
 
 ```bash
 ./gradlew assembleDebug      # app/build/outputs/apk/debug/
