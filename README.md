@@ -4,7 +4,7 @@ _Formerly IronPulse._
 
 A free Android workout, nutrition and body tracker that you can change with
 **mods**: small files that change how it looks and is laid out. A website
-for sharing them is planned. Written in Java. Plan a
+for sharing them is in [`website/`](website), not online yet. Written in Java. Plan a
 weekly training split, log sets against it, track personal records, cardio,
 macros and body weight — and get the whole thing scored back at you.
 

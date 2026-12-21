@@ -1,0 +1,17 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "pictures": "node pictures.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@fontsource/coming-soon": "5.3.1",
+    "@fontsource/noto-serif": "5.3.1",
+    "@fontsource/roboto": "5.3.1",
+    "@fontsource/roboto-condensed": "5.3.1",
+    "@fontsource/roboto-mono": "5.3.1",
+    "playwright": "1.63.0"
+  }
+}

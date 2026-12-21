@@ -1,7 +1,7 @@
 # ModMyGym (formerly OpenSource Gyms, before that IronPulse) — notes for Claude
 
-Vision: a free, open-source app anyone can change with mods, plus a website (not
-built yet) to upload and download them.
+Vision: a free, open-source app anyone can change with mods, plus a website
+(`website/`, not online yet) to download them and later upload them.
 
 Native Android workout/food/body tracker in Java. No network permission, no
 accounts, no third-party SDKs: keep it that way. README.md has the architecture.
@@ -45,6 +45,9 @@ accounts, no third-party SDKs: keep it that way. README.md has the architecture.
   separate files (`WorkoutFile`). `ModFile.FEATURES` must match `Features.ALL`.
 - Sizes, corners and fonts come from theme attributes (`radiusCard`, `spacePage`…), so
   mods can change them. Toggle bold with `setTypeface(x.getTypeface(), …)`, never null.
+- The website (`website/`) shows mods from strangers: escape their text, and offer downloads as
+  `.json` only, because a screen mod's `.html` would run on the site's address. After changing a mod
+  or the Today page, update `phone.mjs` if needed and run `npm run pictures` (website/README.md).
 - "|" is a field separator in completed.json and custom templates.
 
 ## Status
@@ -61,13 +64,15 @@ accounts, no third-party SDKs: keep it that way. README.md has the architecture.
   applicationId, which can't change after the first Play release.
 - Mod plan, agreed: 1) restyle mods (PR #4, merged); 2) screen mods: Today only so far,
   with automatic backups and "Turn off all mods"; other pages can follow; 3) the website,
-  with a screenshot for every mod (`docs/preview.html` could be the start of that).
+  with a screenshot for every mod: browse and download pages are built, uploading isn't.
+- Website, decided by the owner: code in this repo, hosted on GitHub Pages; an account only to
+  upload, and the owner approves each mod before it appears. Publish only when they say so.
 - Robolectric has no real WebView: test screen mods by filling in `assets/screen.html` and
   opening it in Chromium.
 - Screenshots: Robolectric can't do the in-memory file or theme refresh behind mod themes,
   so it shows the normal colours. That's the simulator, not a bug. Try themes on a phone.
 - Suggested, not agreed:
-  GPL-3.0 as the licence; an account to upload mods but not to download them.
+  GPL-3.0 as the licence.
 - openGym (github.com/DuarteSantos8/openGym) is a similar open-source project.
 - The owner may also have other feature ideas. Suggested, not agreed:
   progression suggestions ("you hit 3×8 at 60 kg last time, try 62.5").
