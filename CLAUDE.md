@@ -54,6 +54,7 @@ accounts, no third-party SDKs: keep it that way. README.md has the architecture.
 - PR #1 (history/streak fixes, editable and extra sets, CI) is merged.
 - PR #2 (split detection, goal hint, chart hint) and PR #3 (rename to OpenSource Gyms,
   mods) are merged. #3 contained #2.
+- PR #6 (rename to ModMyGym, new icon) and PR #7 (the first website pages) are merged.
 - Not on Google Play yet. The upload key in old git history is public: create a
   new one before the first release, never use the old one, never commit the new one.
 - The owner tried the example mods on an emulator (Android 15) and said they all work. Still to try
@@ -66,7 +67,8 @@ accounts, no third-party SDKs: keep it that way. README.md has the architecture.
   with automatic backups and "Turn off all mods"; other pages can follow; 3) the website,
   with a screenshot for every mod: browse and download pages are built, uploading isn't.
 - Website, decided by the owner: code in this repo, hosted on GitHub Pages; an account only to
-  upload, and the owner approves each mod before it appears. Publish only when they say so.
+  upload, and the owner approves each mod before it appears. Asked in December
+  2026 whether to put it online, they said not yet: publish only when they say so.
 - Robolectric has no real WebView: test screen mods by filling in `assets/screen.html` and
   opening it in Chromium.
 - Screenshots: Robolectric can't do the in-memory file or theme refresh behind mod themes,
