@@ -7,6 +7,6 @@
     android:insetBottom="24dp">
     <shape android:shape="rectangle">
         <solid android:color="?attr/colorCardBg"/>
-        <corners android:radius="22dp"/>
+        <corners android:radius="?attr/radiusDialog"/>
     </shape>
 </inset>

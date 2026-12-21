@@ -14,4 +14,19 @@
     <attr name="streakTrack"      format="color"/>
     <attr name="colorFieldBg"     format="color"/>
     <attr name="colorBorder"      format="color"/>
+    <!-- Shape and spacing, which mods can change (Mod.* in styles.xml) -->
+    <attr name="radiusCard"       format="dimension"/>
+    <attr name="radiusButton"     format="dimension"/>
+    <attr name="radiusHero"       format="dimension"/>
+    <attr name="radiusDialog"     format="dimension"/>
+    <attr name="cardStroke"       format="dimension"/>
+    <attr name="spacePage"        format="dimension"/>
+    <attr name="spaceRow"         format="dimension"/>
+    <attr name="spaceItem"        format="dimension"/>
+    <attr name="itemMinHeight"    format="dimension"/>
+    <!-- Today's headline card -->
+    <attr name="heroBackground"   format="reference"/>
+    <attr name="heroText"         format="color"/>
+    <attr name="heroTrack"        format="color"/>
+    <attr name="heroPadding"      format="dimension"/>
 </resources>

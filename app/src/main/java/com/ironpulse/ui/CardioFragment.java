@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.ironpulse.R;
 import com.ironpulse.data.AppRepository;
+import com.ironpulse.data.ModFile;
 import com.ironpulse.model.CardioEntry;
 import java.time.LocalDate;
 import java.util.*;
@@ -32,6 +33,11 @@ public class CardioFragment extends Fragment {
         totalSessions = v.findViewById(R.id.stat_total_sessions);
         bestPace      = v.findViewById(R.id.stat_best_pace);
         v.findViewById(R.id.btn_add_cardio).setOnClickListener(x -> showCardioDialog(null));
+
+        Map<String, View[]> sections = new LinkedHashMap<>();
+        sections.put("stats", new View[]{v.findViewById(R.id.cardio_stats)});
+        sections.put("entries", new View[]{entryList});
+        ModTheme.arrange((ViewGroup) entryList.getParent(), ModFile.sections(repo.mods, "cardio"), sections);
 
         refresh();
         return v;
@@ -77,12 +83,13 @@ public class CardioFragment extends Fragment {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 0, 0, Math.round(8 * d)); card.setLayoutParams(lp);
-            card.setPadding(Math.round(16 * d), Math.round(14 * d), Math.round(16 * d), Math.round(14 * d));
+            int pad = ModTheme.dimen(requireContext(), R.attr.spaceRow);
+            card.setPadding(Math.round(16 * d), pad, Math.round(16 * d), pad);
 
             TextView td = new TextView(requireContext());
             td.setText(e.getType() + "  ·  " + e.getDate().format(df));
             td.setTextColor(textPrimary); td.setTextSize(15);
-            td.setTypeface(null, android.graphics.Typeface.BOLD);
+            td.setTypeface(td.getTypeface(), android.graphics.Typeface.BOLD);
 
             String det;
             if (e.getDistanceKm() > 0 && e.getDurationMinutes() > 0)

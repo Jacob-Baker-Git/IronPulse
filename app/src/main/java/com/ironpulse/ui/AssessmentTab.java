@@ -51,23 +51,23 @@ class AssessmentTab {
         top.setGravity(Gravity.BOTTOM);
         TextView score = new TextView(host.requireContext());
         score.setText(String.valueOf(r.score));
-        score.setTextSize(44); score.setTypeface(null, Typeface.BOLD);
+        score.setTextSize(44); score.setTypeface(score.getTypeface(), Typeface.BOLD);
         score.setTextColor(host.color(R.color.on_accent));
         score.setIncludeFontPadding(false);
         TextView outOf = new TextView(host.requireContext());
         outOf.setText(" / 100");
-        outOf.setTextSize(16); outOf.setTypeface(null, Typeface.BOLD);
+        outOf.setTextSize(16); outOf.setTypeface(outOf.getTypeface(), Typeface.BOLD);
         outOf.setTextColor(host.color(R.color.on_accent)); outOf.setAlpha(0.7f);
         outOf.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView grade = new TextView(host.requireContext());
         grade.setText(r.grade);
-        grade.setTextSize(22); grade.setTypeface(null, Typeface.BOLD);
+        grade.setTextSize(22); grade.setTypeface(grade.getTypeface(), Typeface.BOLD);
         grade.setTextColor(host.color(R.color.on_accent));
         top.addView(score); top.addView(outOf); top.addView(grade);
         hero.addView(top);
         TextView sub = new TextView(host.requireContext());
         sub.setText(r.split + "  ·  " + r.trainingDays + (r.trainingDays == 1 ? " day" : " days") + " a week");
-        sub.setTextSize(13); sub.setTypeface(null, Typeface.BOLD);
+        sub.setTextSize(13); sub.setTypeface(sub.getTypeface(), Typeface.BOLD);
         sub.setTextColor(host.color(R.color.on_accent)); sub.setAlpha(0.8f);
         sub.setPadding(0, host.dp(4), 0, 0);
         hero.addView(sub);
@@ -95,7 +95,7 @@ class AssessmentTab {
                 tile.setBackgroundResource(R.drawable.tile_bg);
                 tile.setPadding(host.dp(16), host.dp(12), host.dp(12), host.dp(12));
                 TextView v = text(s[0], 20, R.attr.colorTextPrimary);
-                v.setTypeface(null, Typeface.BOLD);
+                v.setTypeface(v.getTypeface(), Typeface.BOLD);
                 tile.addView(v);
                 tile.addView(text(s[1], 12, R.attr.colorTextMuted));
                 LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -144,7 +144,7 @@ class AssessmentTab {
             line.setPadding(0, host.dp(5), 0, host.dp(5));
             TextView mark = new TextView(host.requireContext());
             mark.setText(note.level == GOOD ? "✓" : note.level == WARN ? "!" : "✗");
-            mark.setTypeface(null, Typeface.BOLD);
+            mark.setTypeface(mark.getTypeface(), Typeface.BOLD);
             mark.setTextSize(15);
             mark.setTextColor(host.color(note.level == GOOD ? R.color.accent
                     : note.level == WARN ? R.color.accent_2 : R.color.danger));

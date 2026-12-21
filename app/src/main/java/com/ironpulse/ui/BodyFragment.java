@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.ironpulse.R;
 import com.ironpulse.data.AppRepository;
+import com.ironpulse.data.ModFile;
 import com.ironpulse.data.Units;
 import com.ironpulse.model.BodyWeightEntry;
 import java.time.LocalDate;
@@ -43,6 +44,13 @@ public class BodyFragment extends Fragment {
         chartView       = v.findViewById(R.id.weight_chart);
         goalContainer   = v.findViewById(R.id.goal_container);
         recycler        = v.findViewById(R.id.body_recycler);
+
+        Map<String, View[]> sections = new LinkedHashMap<>();
+        sections.put("chart", new View[]{chartView});
+        sections.put("goal", new View[]{goalContainer});
+        sections.put("entries", new View[]{recycler});
+        ModTheme.arrange((ViewGroup) recycler.getParent(), ModFile.sections(repo.mods, "body"), sections);
+        ModTheme.keepOnList(v.findViewById(R.id.btn_add_weight), recycler);
 
         heightBtn.setText(heightLabel());
         heightBtn.setOnClickListener(x -> showHeightDialog());
@@ -215,7 +223,7 @@ public class BodyFragment extends Fragment {
         TextView pct = new TextView(requireContext());
         pct.setText((reached ? "✓ " : "") + String.format(java.util.Locale.US, "%.0f%%", fill * 100));
         pct.setTextColor(color(R.color.accent)); pct.setTextSize(18);
-        pct.setTypeface(null, android.graphics.Typeface.BOLD);
+        pct.setTypeface(pct.getTypeface(), android.graphics.Typeface.BOLD);
         titleRow.addView(title); titleRow.addView(pct);
         goalContainer.addView(titleRow);
 
@@ -283,7 +291,7 @@ public class BodyFragment extends Fragment {
         TextView pct = new TextView(requireContext());
         pct.setText("—");
         pct.setTextColor(themeColor(R.attr.colorTextMuted)); pct.setTextSize(18);
-        pct.setTypeface(null, android.graphics.Typeface.BOLD);
+        pct.setTypeface(pct.getTypeface(), android.graphics.Typeface.BOLD);
         titleRow.addView(title); titleRow.addView(pct);
         goalContainer.addView(titleRow);
 
@@ -370,7 +378,7 @@ public class BodyFragment extends Fragment {
             }
             h.val.setTextColor(textMuted);
             h.val.setText(val.toString());
-            h.divider.setBackgroundColor(color(R.color.border));
+            h.divider.setBackgroundColor(themeColor(R.attr.colorBorder));
 
             h.itemView.setOnClickListener(x -> showWeightDialog(e));
             Dialogs.longPressEditDelete(h.itemView, () -> showWeightDialog(e), () ->

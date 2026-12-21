@@ -34,6 +34,7 @@ public class MacroRingsView extends View {
         valPaint.setTextAlign(Paint.Align.CENTER);
         lblPaint.setTextAlign(Paint.Align.CENTER);
         subPaint.setTextAlign(Paint.Align.CENTER);
+        for (Paint p : new Paint[]{valPaint, lblPaint, subPaint}) p.setTypeface(ModTheme.font(getContext(), Typeface.NORMAL));
     }
 
     public void setTextColors(int muted, int strong) { textCol = muted; strongText = strong; invalidate(); }

@@ -4,12 +4,13 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import com.ironpulse.model.Food;
 import com.ironpulse.model.Mod;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -20,7 +21,38 @@ public final class ModFile {
     /** Highest file format this version understands. */
     public static final int FORMAT = 1;
     public static final int MAX_BYTES = 256 * 1024;
-    private static final int MAX_WORKOUTS = 50, MAX_EXERCISES = 30, MAX_FOODS = 200;
+
+    /** Every feature that can be on the bar, renamed or given an icon. */
+    public static final List<String> FEATURES = Arrays.asList(
+            "today", "progress", "food", "body", "cardio", "prs", "awards", "check", "mods");
+
+    /** Style option → its choices, the app's own look first. */
+    public static final Map<String, List<String>> STYLES = new LinkedHashMap<>();
+    /** Page → its sections in the app's own order. */
+    public static final Map<String, List<String>> PAGES = new LinkedHashMap<>();
+    /** Sections a mod can move but not hide: without them you couldn't log or fix anything. */
+    private static final Map<String, List<String>> REQUIRED = new LinkedHashMap<>();
+    static {
+        STYLES.put("font", Arrays.asList("default", "condensed", "serif", "mono", "casual"));
+        STYLES.put("corners", Arrays.asList("soft", "square", "round"));
+        STYLES.put("spacing", Arrays.asList("normal", "compact", "roomy"));
+        STYLES.put("cards", Arrays.asList("filled", "outlined"));
+        STYLES.put("headline", Arrays.asList("gradient", "solid", "plain"));
+        STYLES.put("bar", Arrays.asList("floating", "full"));
+        STYLES.put("barPosition", Arrays.asList("bottom", "top"));
+        STYLES.put("barNames", Arrays.asList("show", "hide"));
+
+        PAGES.put("today", Arrays.asList("headline", "week", "exercises"));
+        PAGES.put("progress", Arrays.asList("lift", "calendar"));
+        PAGES.put("food", Arrays.asList("rings", "calories", "quickadd", "log", "targets"));
+        PAGES.put("body", Arrays.asList("chart", "goal", "entries"));
+        PAGES.put("cardio", Arrays.asList("stats", "entries"));
+
+        REQUIRED.put("today", Collections.singletonList("exercises"));
+        REQUIRED.put("food", Arrays.asList("quickadd", "log"));
+        REQUIRED.put("body", Collections.singletonList("entries"));
+        REQUIRED.put("cardio", Collections.singletonList("entries"));
+    }
 
     /** The app's own colours, in {@link #colours} order; used where a mod leaves one out. */
     private static final String[] DARK  = {"#0A0C10", "#151A22", "#1B212B", "#10141B", "#EEF1F5", "#6B7686", "#232A36"};
@@ -60,40 +92,41 @@ public final class ModFile {
         optional(m.version, 20, "The version");
         optional(m.description, 500, "The description");
         if (m.theme != null) checkTheme(m.theme);
-        if (m.labels != null)
-            for (Map.Entry<String, String> e : m.labels.entrySet()) text(e.getValue(), 24, "Tab name \"" + e.getKey() + "\"");
-        if (m.workouts != null) {
-            if (m.workouts.size() > MAX_WORKOUTS) throw new BadMod("A mod can have at most " + MAX_WORKOUTS + " workouts.");
-            for (Mod.Workout w : m.workouts) checkWorkout(w);
-        }
-        if (m.foods != null) {
-            if (m.foods.size() > MAX_FOODS) throw new BadMod("A mod can have at most " + MAX_FOODS + " foods.");
-            for (Food f : m.foods) {
-                if (f == null) throw new BadMod("There's an empty food in the list.");
-                text(f.getName(), 60, "A food's name");
-                for (int i = 0; i < 4; i++) range(f.macro(i), 0, 10000, "The numbers for \"" + f.getName() + "\"");
+        if (m.style != null)
+            for (Map.Entry<String, String> e : m.style.entrySet()) {
+                known(e.getKey(), STYLES.keySet(), "style option");
+                known(e.getValue(), STYLES.get(e.getKey()), "choice for \"" + e.getKey() + "\"");
             }
-        }
-        if (m.theme == null && empty(m.labels) && empty(m.workouts) && empty(m.foods))
-            throw new BadMod("This mod doesn't change anything.");
+        if (m.tabs != null) checkList(m.tabs, FEATURES, "tab");
+        if (m.labels != null)
+            for (Map.Entry<String, String> e : m.labels.entrySet()) {
+                known(e.getKey(), FEATURES, "tab");
+                text(e.getValue(), 24, "The name for \"" + e.getKey() + "\"");
+            }
+        if (m.icons != null)
+            for (Map.Entry<String, String> e : m.icons.entrySet()) {
+                known(e.getKey(), FEATURES, "tab");
+                text(e.getValue(), 8, "The icon for \"" + e.getKey() + "\""); // one emoji can be 8 chars long
+            }
+        if (m.pages != null)
+            for (Map.Entry<String, List<String>> e : m.pages.entrySet()) {
+                known(e.getKey(), PAGES.keySet(), "page");
+                checkList(e.getValue(), PAGES.get(e.getKey()), "section on \"" + e.getKey() + "\"");
+            }
+        if (contents(m).isEmpty()) throw new BadMod("This mod doesn't change anything.");
     }
 
     private static boolean empty(Map<?, ?> x) { return x == null || x.isEmpty(); }
-    private static boolean empty(List<?> x) { return x == null || x.isEmpty(); }
 
-    private static void checkWorkout(Mod.Workout w) throws BadMod {
-        if (w == null) throw new BadMod("There's an empty workout in the list.");
-        text(w.name, 60, "A workout's name");
-        if (empty(w.exercises) || w.exercises.size() > MAX_EXERCISES)
-            throw new BadMod("\"" + w.name + "\" needs 1 to " + MAX_EXERCISES + " exercises.");
-        for (Mod.Exercise e : w.exercises) {
-            if (e == null) throw new BadMod("\"" + w.name + "\" has an empty exercise.");
-            text(e.name, 60, "An exercise's name in \"" + w.name + "\"");
-            range(e.weightKg, 0, 1000, "The weight for \"" + e.name + "\"");
-            range(e.sets, 1, 20, "Sets for \"" + e.name + "\"");
-            range(e.reps, 1, 200, "Reps for \"" + e.name + "\"");
-            range(e.restSeconds, 1, 3600, "Rest for \"" + e.name + "\"");
-        }
+    private static void known(String s, java.util.Collection<String> allowed, String what) throws BadMod {
+        if (s == null || !allowed.contains(s))
+            throw new BadMod("\"" + s + "\" isn't a " + what + ". Use one of: " + String.join(", ", allowed) + ".");
+    }
+
+    private static void checkList(List<String> list, List<String> allowed, String what) throws BadMod {
+        if (list == null || list.isEmpty()) throw new BadMod("List at least one " + what + ".");
+        for (String s : list) known(s, allowed, what);
+        if (new HashSet<>(list).size() != list.size()) throw new BadMod("The same " + what + " is listed twice.");
     }
 
     private static void text(String s, int max, String what) throws BadMod {
@@ -103,11 +136,6 @@ public final class ModFile {
 
     private static void optional(String s, int max, String what) throws BadMod {
         if (s != null && s.length() > max) throw new BadMod(what + " is too long (" + max + " characters at most).");
-    }
-
-    private static void range(double v, double min, double max, String what) throws BadMod {
-        if (!(v >= min && v <= max)) // also catches NaN
-            throw new BadMod(what + String.format(Locale.US, " must be between %.0f and %.0f.", min, max));
     }
 
     // ── Theme ────────────────────────────────────────────────────────────────
@@ -191,34 +219,38 @@ public final class ModFile {
         return found;
     }
 
+    /** The mod that decides the bottom bar, or null. */
+    public static Mod tabsMod(List<Mod> mods) {
+        Mod found = null;
+        for (Mod m : mods) if (m.enabled && m.tabs != null) found = m;
+        return found;
+    }
+
+    /** The choice for one of {@link #STYLES}. */
+    public static String style(List<Mod> mods, String option) {
+        String out = STYLES.get(option).get(0);
+        for (Mod m : mods) if (m.enabled && m.style != null && m.style.containsKey(option)) out = m.style.get(option);
+        return out;
+    }
+
     public static String label(List<Mod> mods, String featureId, String fallback) {
         String out = fallback;
-        for (Mod m : mods)
-            if (m.enabled && m.labels != null && m.labels.get(featureId) != null) out = m.labels.get(featureId);
+        for (Mod m : mods) if (m.enabled && m.labels != null && m.labels.containsKey(featureId)) out = m.labels.get(featureId);
         return out;
     }
 
-    /** Workouts in the shape of {@link AppRepository#customSplits}: name, then "exercise|kg|setsxreps|rest". */
-    public static List<List<String>> templates(List<Mod> mods) {
-        List<List<String>> out = new ArrayList<>();
-        for (Mod m : mods) {
-            if (!m.enabled || m.workouts == null) continue;
-            for (Mod.Workout w : m.workouts) {
-                List<String> t = new ArrayList<>(Collections.singletonList(w.name));
-                for (Mod.Exercise e : w.exercises)
-                    t.add(e.name.replace("|", "/") + "|" + plain(e.weightKg) + "|" + e.sets + "x" + e.reps + "|" + e.restSeconds);
-                out.add(t);
-            }
-        }
+    /** An emoji or symbol, or null for the app's own icon. */
+    public static String icon(List<Mod> mods, String featureId) {
+        String out = null;
+        for (Mod m : mods) if (m.enabled && m.icons != null && m.icons.containsKey(featureId)) out = m.icons.get(featureId);
         return out;
     }
 
-    /** As the exercise parser expects: empty for bodyweight, and never "1.0E-4". */
-    private static String plain(double kg) { return kg == 0 ? "" : java.math.BigDecimal.valueOf(kg).toPlainString(); }
-
-    public static List<Food> foods(List<Mod> mods) {
-        List<Food> out = new ArrayList<>();
-        for (Mod m : mods) if (m.enabled && m.foods != null) out.addAll(m.foods);
+    /** The sections to show on a page, in order. Required ones a mod left out go last. */
+    public static List<String> sections(List<Mod> mods, String page) {
+        List<String> out = new ArrayList<>(PAGES.get(page));
+        for (Mod m : mods) if (m.enabled && m.pages != null && m.pages.containsKey(page)) out = new ArrayList<>(m.pages.get(page));
+        for (String r : REQUIRED.getOrDefault(page, Collections.emptyList())) if (!out.contains(r)) out.add(r);
         return out;
     }
 
@@ -237,50 +269,15 @@ public final class ModFile {
         if (on && mods.remove(m)) mods.add(m);
     }
 
-    /** Short summary, e.g. "theme, 3 workouts". */
+    /** Short summary, e.g. "colours, style, page layouts". */
     public static String contents(Mod m) {
         List<String> parts = new ArrayList<>();
-        if (m.theme != null) parts.add("theme");
+        if (m.theme != null) parts.add("colours");
+        if (!empty(m.style)) parts.add("style");
+        if (m.tabs != null) parts.add("bottom bar");
         if (!empty(m.labels)) parts.add("tab names");
-        if (!empty(m.workouts)) parts.add(count(m.workouts.size(), "workout"));
-        if (!empty(m.foods)) parts.add(count(m.foods.size(), "food"));
+        if (!empty(m.icons)) parts.add("icons");
+        if (!empty(m.pages)) parts.add("page layouts");
         return String.join(", ", parts);
-    }
-
-    private static String count(int n, String what) { return n + " " + what + (n == 1 ? "" : "s"); }
-
-    /** Builds a mod from the user's saved templates and foods. No logs, weights or history go in. */
-    public static Mod fromSaved(String name, String author, List<List<String>> templates, List<Food> foods) throws BadMod {
-        Mod m = new Mod();
-        m.format = FORMAT;
-        m.name = name.trim();
-        m.author = author.trim().isEmpty() ? null : author.trim();
-        m.version = "1.0";
-        String slug = (m.name + (m.author == null ? "" : "-" + m.author)).toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
-        if (slug.length() < 2) slug = "mod-" + Integer.toHexString(m.name.hashCode());
-        m.id = slug.substring(0, Math.min(60, slug.length()));
-        m.workouts = new ArrayList<>();
-        for (List<String> t : templates) {
-            Mod.Workout w = new Mod.Workout();
-            w.name = t.get(0);
-            w.exercises = new ArrayList<>();
-            for (String line : t.subList(1, t.size())) {
-                String[] p = line.split("\\|");
-                if (p.length < 4) continue;
-                com.ironpulse.model.ExerciseData ex = new com.ironpulse.model.ExerciseData(p[0], p[1], p[2], 0);
-                Mod.Exercise e = new Mod.Exercise();
-                e.name = ex.getName();
-                e.weightKg = ex.getWeightKg();
-                e.sets = ex.getSets();
-                e.reps = ex.getRepsPerSet();
-                try { e.restSeconds = Math.max(1, Integer.parseInt(p[3].trim())); } catch (NumberFormatException x) { e.restSeconds = 90; }
-                w.exercises.add(e);
-            }
-            if (!w.exercises.isEmpty()) m.workouts.add(w);
-        }
-        m.foods = new ArrayList<>(foods);
-        check(m);
-        return m;
     }
 }

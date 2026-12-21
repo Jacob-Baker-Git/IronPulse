@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -17,6 +18,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.ironpulse.R;
 import com.ironpulse.data.AppRepository;
+import com.ironpulse.data.ModFile;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -40,6 +42,7 @@ public class MainActivity extends AppCompatActivity {
 
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        styleBar();
 
         // Edge-to-edge (enforced when targeting SDK 35+): inset the root so content
         // is never hidden behind the status/navigation bars.
@@ -70,6 +73,26 @@ public class MainActivity extends AppCompatActivity {
                 .setCancelable(false)
                 .show();
         }
+    }
+
+    /** Bar shape and position, which mods can change. */
+    private void styleBar() {
+        boolean top = ModFile.style(repo.mods, "barPosition").equals("top");
+        boolean full = ModFile.style(repo.mods, "bar").equals("full");
+        View bar = findViewById(R.id.nav_scroll);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
+        lp.gravity = top ? Gravity.TOP : Gravity.BOTTOM;
+        int gap = full ? 0 : dp(12);
+        lp.setMargins(gap, gap, gap, gap);
+        lp.setMarginStart(gap); // the layout file sets these, and they win over left and right
+        lp.setMarginEnd(gap);
+        bar.setLayoutParams(lp);
+        if (full) bar.setBackgroundColor(themeColor(R.attr.colorCardBg));
+        View page = findViewById(R.id.fragment_container);
+        FrameLayout.LayoutParams pp = (FrameLayout.LayoutParams) page.getLayoutParams();
+        int space = lp.height + (full ? 0 : dp(20));
+        pp.setMargins(0, top ? space : 0, 0, top ? 0 : space);
+        page.setLayoutParams(pp);
     }
 
     @Override
@@ -117,7 +140,6 @@ public class MainActivity extends AppCompatActivity {
     private View barItem(String id, boolean selected, boolean fitted) {
         Features.Feature f = Features.byId(id);
         String label = f != null ? Features.label(repo, f) : "More";
-        int icon = f != null ? f.icon : R.drawable.ic_more;
         int color = selected ? getColor(R.color.accent) : themeColor(R.attr.colorTextMuted);
 
         LinearLayout item = new LinearLayout(this);
@@ -134,7 +156,8 @@ public class MainActivity extends AppCompatActivity {
         item.setOnClickListener(v -> open(id));
 
         ImageView iv = new ImageView(this);
-        iv.setImageResource(icon);
+        if (f != null) iv.setImageDrawable(Features.icon(this, repo, f));
+        else iv.setImageResource(R.drawable.ic_more);
         iv.setImageTintList(ColorStateList.valueOf(color));
         iv.setLayoutParams(new LinearLayout.LayoutParams(dp(22), dp(22)));
         TextView tv = new TextView(this);
@@ -145,10 +168,10 @@ public class MainActivity extends AppCompatActivity {
         tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tv.setGravity(Gravity.CENTER);
         tv.setPadding(dp(4), 0, dp(4), 0);
-        tv.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+        tv.setTypeface(tv.getTypeface(), selected ? Typeface.BOLD : Typeface.NORMAL);
         tv.setPadding(0, dp(3), 0, 0);
         item.addView(iv);
-        item.addView(tv);
+        if (ModFile.style(repo.mods, "barNames").equals("show")) item.addView(tv);
         return item;
     }
 

@@ -87,6 +87,22 @@ public class AppRepository {
     /** Feature ids pinned to the bottom bar, in order. Any length, even empty (••• is always added). */
     public final List<String> navBar = new ArrayList<>(Arrays.asList("today", "progress", "food"));
 
+    /** The user's own bar while a mod has set {@link #navBar}, to go back to afterwards. */
+    private final List<String> ownNavBar = new ArrayList<>();
+    /** Which mod's bar is in place ("" = none), so later edits by the user aren't undone. */
+    private String navBarMod = "";
+
+    /** Call after mods change: puts a mod's bar in place, or the user's own back. */
+    public void applyModTabs() {
+        Mod m = ModFile.tabsMod(mods);
+        String now = m == null ? "" : m.id + m.tabs;
+        if (now.equals(navBarMod)) return;
+        if (navBarMod.isEmpty()) { ownNavBar.clear(); ownNavBar.addAll(navBar); }
+        navBar.clear();
+        navBar.addAll(m == null ? ownNavBar : m.tabs);
+        navBarMod = now;
+    }
+
     private AppRepository(Context ctx) {
         this.context = ctx.getApplicationContext();
         this.gson = newGson();
@@ -276,6 +292,8 @@ public class AppRepository {
         prefsSnap.put("reminderHour", reminderHour);
         prefsSnap.put("reminderMinute", reminderMinute);
         prefsSnap.put("navBar", new ArrayList<>(navBar));
+        prefsSnap.put("ownNavBar", new ArrayList<>(ownNavBar));
+        prefsSnap.put("navBarMod", navBarMod);
 
         ioExecutor.execute(() -> {
             saveJson("exercises.json", exSnap);
@@ -357,9 +375,13 @@ public class AppRepository {
             Object rm=prefs.get("reminderMinute"); if (rm instanceof Number) reminderMinute=((Number)rm).intValue();
             Object nb=prefs.get("navBar");
             if (nb instanceof List) { navBar.clear(); for (Object o:(List<?>)nb) if (o instanceof String) navBar.add((String)o); }
+            Object on=prefs.get("ownNavBar");
+            if (on instanceof List) for (Object o:(List<?>)on) if (o instanceof String) ownNavBar.add((String)o);
+            Object nm=prefs.get("navBarMod"); if (nm instanceof String) navBarMod=(String)nm;
             Object mg=prefs.get("macroGoals"); if (mg instanceof List) { List<?> l=(List<?>)mg; for (int i=0;i<Math.min(4,l.size());i++) macroGoals[i]=String.valueOf(l.get(i)); }
             Object ma=prefs.get("macroActual"); if (ma instanceof List) { List<?> l=(List<?>)ma; for (int i=0;i<Math.min(4,l.size());i++) macroActual[i]=String.valueOf(l.get(i)); }
         }
+        applyModTabs(); // a mod may have been dropped above
         Units.setUseLbs(useLbs);
         if (records.isEmpty()) seedDefaultRecords();
     }
@@ -398,7 +420,7 @@ public class AppRepository {
         awaitPendingSaves();
         exercises.clear(); completed.clear(); bodyEntries.clear();
         records.clear(); cardio.clear(); setLogs.clear(); restDays.clear(); customSplits.clear();
-        foodLog.clear(); savedFoods.clear(); mods.clear(); achievements.clear();
+        foodLog.clear(); savedFoods.clear(); mods.clear(); applyModTabs(); achievements.clear();
         Arrays.fill(macroGoals,""); Arrays.fill(macroActual,"");
         heightCm = 0; startWeightKg = 0; goalWeightKg = 0;
         gender = ""; // re-asked on next launch

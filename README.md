@@ -3,7 +3,7 @@
 _Formerly IronPulse._
 
 A free Android workout, nutrition and body tracker that you can change with
-**mods**: small files that add colours, tab names, workouts and foods. A website
+**mods**: small files that change how it looks and is laid out. A website
 for sharing them is planned. Written in Java. Plan a
 weekly training split, log sets against it, track personal records, cardio,
 macros and body weight — and get the whole thing scored back at you.
@@ -21,7 +21,8 @@ themselves, or through Android's own system backup if the user has it turned on.
 - **Progress** — history charts (training volume or estimated 1RM), a month heatmap, personal records, and a body-weight trend against a goal
 - **Macros** — daily targets, quick-add foods, a macro preset calculator and a 30-day calories-vs-goal chart
 - **Plate calculator** — per-side breakdown for a given bar and target weight, in kg or lb
-- **Mods** — add, switch on and off, and share them; see [docs/MODS.md](docs/MODS.md) and the examples in [`mods/`](mods)
+- **Shared workouts** — send your workout templates to a friend as a file, or add theirs
+- **Mods** — change colours, fonts, shapes, spacing, icons, the bar and page layouts; see [docs/MODS.md](docs/MODS.md) and the examples in [`mods/`](mods)
 - **Awards** — 11 achievements derived from your existing data, with unlock dates that persist even if the streak later breaks
 - **Home-screen widget** — current streak and today's progress
 - **Backup & restore** — export every data file as a zip, import it back
@@ -39,8 +40,8 @@ No dependency injection framework, no charting library, no Room. 44 classes,
 ```
 com.ironpulse
   data/      AppRepository (singleton, Gson persistence), StreakCalculator,
-             TrainingLog, ModFile, Achievements, Units, LocalDate/DayOfWeek type adapters
-  model/     ExerciseData, SetLog, BodyWeightEntry, CardioEntry, RecordData, Food, Mod
+             TrainingLog, ModFile, WorkoutFile, Achievements, Units, LocalDate/DayOfWeek type adapters
+  model/     ExerciseData, SetLog, BodyWeightEntry, CardioEntry, RecordData, Food, Mod, WorkoutPack
   notify/    reminders, rest timer, quick-log action, boot receiver
   ui/        MainActivity + custom bottom bar, feature pages, 4 custom Canvas views
   widget/    WorkoutWidgetProvider
@@ -102,7 +103,9 @@ next rest without opening the app, and the exercise screen recounts on resume.
 value before the app uses it, including that text stays readable: a mod that hid
 the text would also hide the switch that turns it off. Mods arrive as files the
 user picks, so the app still needs no network permission. Themes replace colour
-resources at runtime (`ModTheme`), which needs Android 11.
+resources at runtime (`ModTheme`), which needs Android 11; fonts, shapes and
+spacing are theme overlays and work on every version. Mods change the interface
+only: workouts are shared as separate files (`WorkoutFile`).
 
 ## Testing
 
@@ -116,7 +119,7 @@ They cover the streak rules (rest-day skips, the six-skip cap, the
 potential-streak invariant), that editing or deleting a plan leaves past days
 alone, correcting logged sets and the PRs they set, `ExerciseData` parsing and the migration from the
 legacy `"3x10"` sets string to canonical integers, and unit-conversion
-round-trips, and mod files (bad input, and that the examples in `mods/` load). These are the parts where a silent regression would corrupt stored
+round-trips, shared workouts, and mod files (bad input, and that the examples in `mods/` load). These are the parts where a silent regression would corrupt stored
 data or quietly show the wrong number — the UI is verified by hand.
 
 ## Building

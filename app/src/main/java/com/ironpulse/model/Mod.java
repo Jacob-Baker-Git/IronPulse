@@ -4,18 +4,24 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A mod: a JSON file of colours, tab names, workouts and foods. Data only, never
- * code. Field names are the public file format (docs/MODS.md), so don't rename them.
- * Only use one that has been through {@link com.ironpulse.data.ModFile#check}.
+ * A mod: a JSON file that changes how the app looks and is laid out. Data only,
+ * never code. Field names are the public file format (docs/MODS.md), so don't rename
+ * them. Only use one that has been through {@link com.ironpulse.data.ModFile#check}.
  */
 public class Mod {
     public int format;
     public String id, name, author, version, description;
     public Theme theme;
+    /** Option → choice; see {@link com.ironpulse.data.ModFile#STYLES}. */
+    public Map<String, String> style;
+    /** Feature ids on the bottom bar, in order. */
+    public List<String> tabs;
     /** Feature id → the name shown on its tab. */
     public Map<String, String> labels;
-    public List<Workout> workouts;
-    public List<Food> foods;
+    /** Feature id → an emoji or symbol used as its icon. */
+    public Map<String, String> icons;
+    /** Page → its sections in order; sections left out are hidden. */
+    public Map<String, List<String>> pages;
     /** App state, not part of a shared file. */
     public boolean enabled;
 
@@ -27,17 +33,5 @@ public class Mod {
 
     public static class Palette {
         public String background, card, panel, field, text, mutedText, border;
-    }
-
-    public static class Workout {
-        public String name;
-        public List<Exercise> exercises;
-    }
-
-    public static class Exercise {
-        public String name;
-        /** 0 = bodyweight. */
-        public double weightKg;
-        public int sets, reps, restSeconds;
     }
 }

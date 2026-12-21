@@ -77,7 +77,9 @@ public class WeightChartView extends View {
         axisPaint.setTextAlign(Paint.Align.RIGHT); axisPaint.setTextSize(11 * d);
         gridPaint.setStrokeWidth(1f);
         trendPaint.setTextSize(13 * d); trendPaint.setTextAlign(Paint.Align.RIGHT);
-        trendPaint.setTypeface(Typeface.DEFAULT_BOLD);
+        trendPaint.setTypeface(ModTheme.font(getContext(), Typeface.BOLD));
+        labelPaint.setTypeface(ModTheme.font(getContext(), Typeface.NORMAL));
+        axisPaint.setTypeface(labelPaint.getTypeface());
         goalPaint.setColor(0xFFFFB937); goalPaint.setStyle(Paint.Style.STROKE);
         goalPaint.setStrokeWidth(1.5f * d);
         goalPaint.setPathEffect(new DashPathEffect(new float[]{6 * d, 5 * d}, 0));

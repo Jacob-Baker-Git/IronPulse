@@ -58,7 +58,7 @@ class AwardsTab {
         title.setText(titleText);
         title.setTextSize(15);
         title.setTextColor(host.themeColor(unlocked ? R.attr.colorTextPrimary : R.attr.colorTextMuted));
-        if (unlocked) title.setTypeface(null, android.graphics.Typeface.BOLD);
+        if (unlocked) title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
 
         TextView desc = new TextView(host.requireContext());
         desc.setText(descText);

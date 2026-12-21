@@ -40,6 +40,7 @@ public class MonthHeatmapView extends View {
     public MonthHeatmapView(Context ctx, AttributeSet a) {
         super(ctx, a);
         textPaint.setTextAlign(Paint.Align.CENTER);
+        textPaint.setTypeface(ModTheme.font(ctx, Typeface.NORMAL));
         ringPaint.setStyle(Paint.Style.STROKE);
         ringPaint.setStrokeWidth(3f);
     }
@@ -97,7 +98,7 @@ public class MonthHeatmapView extends View {
         int firstCol = month.atDay(1).getDayOfWeek().getValue() - 1; // Monday = 0
         LocalDate today = LocalDate.now();
         float inset = Math.min(cellW, cellH) * 0.10f;
-        float corner = Math.min(cellW, cellH) * 0.18f;
+        float corner = Math.min(Math.min(cellW, cellH) * 0.18f, ModTheme.dimen(getContext(), com.ironpulse.R.attr.radiusCard));
         textPaint.setTextSize(cellH * 0.42f);
         for (int day = 1; day <= month.lengthOfMonth(); day++) {
             int idx = firstCol + day - 1;

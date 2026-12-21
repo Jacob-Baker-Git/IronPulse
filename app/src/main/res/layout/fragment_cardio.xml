@@ -12,9 +12,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="20dp"
+            android:paddingStart="?attr/spacePage"
             android:paddingTop="20dp"
-            android:paddingEnd="20dp">
+            android:paddingEnd="?attr/spacePage">
 
             <TextView
                 android:layout_width="wrap_content"
@@ -25,6 +25,7 @@
 
             <!-- Three stats -->
             <LinearLayout
+                android:id="@+id/cardio_stats"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="20dp"

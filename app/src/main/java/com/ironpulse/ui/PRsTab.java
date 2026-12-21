@@ -101,7 +101,7 @@ class PRsTab {
             TextView nm = new TextView(host.requireContext()); nm.setTag("name");
             nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             nm.setTextColor(host.themeColor(R.attr.colorTextPrimary)); nm.setTextSize(15);
-            nm.setTypeface(null, android.graphics.Typeface.BOLD);
+            nm.setTypeface(nm.getTypeface(), android.graphics.Typeface.BOLD);
             topRow.addView(nm);
 
             TextView muscle = new TextView(host.requireContext()); muscle.setTag("muscle");

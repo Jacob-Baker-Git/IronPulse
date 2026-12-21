@@ -32,7 +32,8 @@ public class AllFeaturesFragment extends Fragment {
         ScrollView scroll = new ScrollView(requireContext());
         LinearLayout col = new LinearLayout(requireContext());
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(20), dp(20), dp(20), dp(24));
+        int side = ModTheme.dimen(requireContext(), R.attr.spacePage);
+        col.setPadding(side, dp(20), side, dp(24));
         scroll.addView(col);
 
         TextView title = new TextView(requireContext());
@@ -94,7 +95,8 @@ public class AllFeaturesFragment extends Fragment {
         body.setOrientation(f != null ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         body.setGravity(f != null ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
         ImageView icon = new ImageView(requireContext());
-        icon.setImageResource(f != null ? f.icon : R.drawable.ic_settings);
+        if (f != null) icon.setImageDrawable(Features.icon(requireContext(), repo, f));
+        else icon.setImageResource(R.drawable.ic_settings);
         icon.setImageTintList(ColorStateList.valueOf(themeColor(R.attr.colorTextPrimary)));
         body.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
         TextView label = new TextView(requireContext());
