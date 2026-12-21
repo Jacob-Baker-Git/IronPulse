@@ -3,6 +3,7 @@ package com.ironpulse.ui;
 import android.app.AlertDialog;
 import android.widget.*;
 import com.ironpulse.R;
+import com.ironpulse.data.ModFile;
 import com.ironpulse.data.Units;
 import com.ironpulse.model.Food;
 import java.time.LocalDate;
@@ -31,7 +32,20 @@ class MacrosTab {
     MacrosTab(MoreFragment host) { this.host = host; }
 
     void build(LinearLayout c) {
-        // ── Today's rings (consumed vs goal) ──
+        for (String section : ModFile.sections(host.repo.mods, "food")) {
+            if (c.getChildCount() > 0) host.sp(c, 14);
+            switch (section) {
+                case "rings":    buildRings(c); break;
+                case "calories": buildCalories(c); break;
+                case "quickadd": buildQuickAdd(c); break;
+                case "log":      buildLog(c); break;
+                case "targets":  buildTargets(c); break;
+            }
+        }
+    }
+
+    /** Today's rings (consumed vs goal). */
+    private void buildRings(LinearLayout c) {
         host.hdr(c, "TODAY");
         double[] consumed = { host.repo.todayMacro(0), host.repo.todayMacro(1), host.repo.todayMacro(2), host.repo.todayMacro(3) };
         double[] goals = new double[4];
@@ -52,8 +66,10 @@ class MacrosTab {
                 LinearLayout.LayoutParams.MATCH_PARENT, host.dp(150));
         rlp.setMargins(0, 0, 0, 8); rings.setLayoutParams(rlp);
         c.addView(rings);
+    }
 
-        // ── Calorie adherence history (only once something was logged in the window) ──
+    /** Calorie adherence history (only once something was logged in the window). */
+    private void buildCalories(LinearLayout c) {
         boolean anyIn30 = false;
         for (int i = 0; i < 30 && !anyIn30; i++)
             anyIn30 = !host.repo.foodLog.getOrDefault(LocalDate.now().minusDays(i), Collections.emptyList()).isEmpty();
@@ -81,9 +97,10 @@ class MacrosTab {
             clp2.setMargins(0, 0, 0, 12); chart.setLayoutParams(clp2);
             c.addView(chart);
         }
+    }
 
-        // ── Quick-add chips: + Custom, presets, then your saved foods ──
-        host.sp(c, 8);
+    /** Quick-add chips: + Custom, your saved foods, then presets. */
+    private void buildQuickAdd(LinearLayout c) {
         host.hdr(c, "QUICK ADD  ·  tap to log, hold a ★ food to edit");
         HorizontalScrollView hsv = new HorizontalScrollView(host.requireContext());
         hsv.setHorizontalScrollBarEnabled(false);
@@ -93,14 +110,13 @@ class MacrosTab {
         custom.setOnClickListener(x -> showAddFoodDialog(c));
         chipRow.addView(custom);
         for (Food f : host.repo.savedFoods) chipRow.addView(foodChip(f, true));
-        for (Food f : com.ironpulse.data.ModFile.foods(host.repo.mods)) chipRow.addView(foodChip(f, false));
         for (Food f : PRESET_FOODS) chipRow.addView(foodChip(f, false));
         hsv.addView(chipRow);
         c.addView(hsv);
+    }
 
-        // ── Today's logged foods ──
+    private void buildLog(LinearLayout c) {
         List<Food> today = host.repo.foodLog.getOrDefault(LocalDate.now(), Collections.emptyList());
-        host.sp(c, 20);
         host.hdr(c, "TODAY'S LOG" + (today.isEmpty() ? "" : "  ·  hold to remove"));
         if (today.isEmpty()) {
             TextView empty = new TextView(host.requireContext());
@@ -110,9 +126,13 @@ class MacrosTab {
         } else {
             for (int i = today.size() - 1; i >= 0; i--) c.addView(loggedFoodRow(today.get(i)));
         }
+    }
 
-        // ── Goal targets (one row; the dialog holds the fields + calculator) ──
-        host.sp(c, 20);
+    /** Goal targets: one row; the dialog holds the fields + calculator. */
+    private void buildTargets(LinearLayout c) {
+        double[] goals = new double[4];
+        boolean anyGoal = false;
+        for (int i = 0; i < 4; i++) { goals[i] = host.parseD(host.repo.macroGoals[i]); if (goals[i] > 0) anyGoal = true; }
         host.hdr(c, "DAILY TARGETS");
         LinearLayout tr = host.row();
         TextView tl = new TextView(host.requireContext());
@@ -222,7 +242,8 @@ class MacrosTab {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setBackgroundResource(R.drawable.tile_bg);
-        row.setPadding(host.dp(16), host.dp(12), host.dp(16), host.dp(12));
+        int v = ModTheme.dimen(host.requireContext(), R.attr.spaceRow);
+        row.setPadding(host.dp(16), v, host.dp(16), v);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         rlp.setMargins(0, 0, 0, host.dp(6)); row.setLayoutParams(rlp);

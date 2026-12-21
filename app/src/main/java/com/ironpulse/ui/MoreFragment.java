@@ -126,21 +126,10 @@ public class MoreFragment extends Fragment {
                 Toast.makeText(requireContext(), "Nothing to export yet", Toast.LENGTH_SHORT).show();
                 return;
             }
-            shareFile(zip, "application/zip", "Export OpenSource Gyms data");
+            SharedFiles.share(requireContext(), zip, "application/zip", "Export OpenSource Gyms data");
         } catch (Exception e) {
             Toast.makeText(requireContext(), "Export failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
-    }
-
-    /** Hands a file from the cache dir to the share sheet. */
-    void shareFile(java.io.File file, String mime, String title) {
-        android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
-                requireContext(), "com.ironpulse.fileprovider", file);
-        android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
-                .setType(mime)
-                .putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivity(android.content.Intent.createChooser(send, title));
     }
 
     private void confirmImport(android.net.Uri uri) {
@@ -226,7 +215,8 @@ public class MoreFragment extends Fragment {
 
     void sp(LinearLayout c, int dp) {
         View v = new View(requireContext());
-        v.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(dp)));
+        v.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(dp) * ModTheme.dimen(requireContext(), R.attr.spacePage) / dp(20))); // gaps follow the page margin
         c.addView(v);
     }
 
@@ -247,7 +237,8 @@ public class MoreFragment extends Fragment {
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(android.view.Gravity.CENTER_VERTICAL);
         r.setBackgroundResource(R.drawable.tile_bg);
-        r.setPadding(dp(16), dp(14), dp(16), dp(14));
+        int v = ModTheme.dimen(requireContext(), R.attr.spaceRow);
+        r.setPadding(dp(16), v, dp(16), v);
         r.setMinimumHeight(dp(52));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);

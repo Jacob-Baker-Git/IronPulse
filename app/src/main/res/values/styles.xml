@@ -23,6 +23,19 @@
         <item name="streakTrack">@color/panel_mid</item>
         <item name="colorFieldBg">@color/field_bg</item>
         <item name="colorBorder">@color/border</item>
+        <item name="radiusCard">16dp</item>
+        <item name="radiusButton">14dp</item>
+        <item name="radiusHero">20dp</item>
+        <item name="radiusDialog">22dp</item>
+        <item name="cardStroke">0dp</item>
+        <item name="spacePage">20dp</item>
+        <item name="spaceRow">14dp</item>
+        <item name="spaceItem">10dp</item>
+        <item name="itemMinHeight">64dp</item>
+        <item name="heroBackground">@drawable/hero_bg</item>
+        <item name="heroText">@color/on_accent</item>
+        <item name="heroTrack">#3304140C</item>
+        <item name="heroPadding">18dp</item>
         <item name="android:popupMenuStyle">@style/IronPulse.Popup</item>
         <item name="android:alertDialogTheme">@style/IronPulse.Dialog</item>
         <item name="alertDialogTheme">@style/IronPulse.Dialog</item>
@@ -51,6 +64,19 @@
         <item name="streakTrack">@color/streak_track_light</item>
         <item name="colorFieldBg">@color/field_bg_light</item>
         <item name="colorBorder">@color/border_light</item>
+        <item name="radiusCard">16dp</item>
+        <item name="radiusButton">14dp</item>
+        <item name="radiusHero">20dp</item>
+        <item name="radiusDialog">22dp</item>
+        <item name="cardStroke">0dp</item>
+        <item name="spacePage">20dp</item>
+        <item name="spaceRow">14dp</item>
+        <item name="spaceItem">10dp</item>
+        <item name="itemMinHeight">64dp</item>
+        <item name="heroBackground">@drawable/hero_bg</item>
+        <item name="heroText">@color/on_accent</item>
+        <item name="heroTrack">#3304140C</item>
+        <item name="heroPadding">18dp</item>
         <item name="android:popupMenuStyle">@style/IronPulse.Popup</item>
         <item name="android:alertDialogTheme">@style/IronPulse.Dialog.Light</item>
         <item name="alertDialogTheme">@style/IronPulse.Dialog.Light</item>
@@ -105,5 +131,43 @@
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">?attr/colorTextPrimary</item>
         <item name="android:letterSpacing">-0.02</item>
+    </style>
+
+    <!-- Mod style choices, laid over the theme by ModTheme -->
+    <style name="Mod.Font.Condensed" parent=""><item name="android:fontFamily">sans-serif-condensed</item></style>
+    <style name="Mod.Font.Serif" parent=""><item name="android:fontFamily">serif</item></style>
+    <style name="Mod.Font.Mono" parent=""><item name="android:fontFamily">monospace</item></style>
+    <style name="Mod.Font.Casual" parent=""><item name="android:fontFamily">casual</item></style>
+    <style name="Mod.Corners.Square" parent="">
+        <item name="radiusCard">0dp</item>
+        <item name="radiusButton">0dp</item>
+        <item name="radiusHero">0dp</item>
+        <item name="radiusDialog">0dp</item>
+    </style>
+    <style name="Mod.Corners.Round" parent="">
+        <item name="radiusCard">26dp</item>
+        <item name="radiusButton">26dp</item>
+        <item name="radiusHero">32dp</item>
+        <item name="radiusDialog">32dp</item>
+    </style>
+    <style name="Mod.Spacing.Compact" parent="">
+        <item name="spacePage">12dp</item>
+        <item name="spaceRow">8dp</item>
+        <item name="spaceItem">4dp</item>
+        <item name="itemMinHeight">52dp</item>
+    </style>
+    <style name="Mod.Spacing.Roomy" parent="">
+        <item name="spacePage">28dp</item>
+        <item name="spaceRow">20dp</item>
+        <item name="spaceItem">18dp</item>
+        <item name="itemMinHeight">80dp</item>
+    </style>
+    <style name="Mod.Cards.Outlined" parent=""><item name="cardStroke">1dp</item></style>
+    <style name="Mod.Headline.Solid" parent=""><item name="heroBackground">@drawable/hero_bg_solid</item></style>
+    <style name="Mod.Headline.Plain" parent="">
+        <item name="heroBackground">@android:color/transparent</item>
+        <item name="heroText">?attr/colorTextPrimary</item>
+        <item name="heroTrack">?attr/colorBorder</item>
+        <item name="heroPadding">0dp</item>
     </style>
 </resources>

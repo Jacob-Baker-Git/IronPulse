@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "terminal",
+  "name": "Terminal",
+  "author": "OpenSource Gyms",
+  "version": "1.0",
+  "description": "Old-school computer look: typewriter font, square outlined boxes, amber on black.",
+  "theme": {
+    "accent": "#FFB000",
+    "dark": {
+      "background": "#000000",
+      "card": "#0A0A06",
+      "panel": "#17150C",
+      "field": "#0F0E08",
+      "text": "#FFD98A",
+      "mutedText": "#A07C2C",
+      "border": "#4A3A12"
+    }
+  },
+  "style": {
+    "font": "mono",
+    "corners": "square",
+    "spacing": "compact",
+    "cards": "outlined",
+    "headline": "plain",
+    "bar": "full"
+  },
+  "labels": { "today": "run", "progress": "stats", "food": "fuel", "mods": "mods" },
+  "icons": { "today": ">_", "progress": "%", "food": "#", "mods": "*" }
+}

@@ -60,6 +60,8 @@ public class HistoryChartView extends View {
         goldPaint.setColor(0xFFFFB937);
         textPaint.setTextAlign(Paint.Align.CENTER);
         axisPaint.setTextAlign(Paint.Align.RIGHT);
+        textPaint.setTypeface(ModTheme.font(getContext(), Typeface.NORMAL));
+        axisPaint.setTypeface(textPaint.getTypeface());
         gridPaint.setStrokeWidth(1f);
         basePaint.setStrokeWidth(2f);
         basePaint.setStyle(Paint.Style.STROKE);
@@ -176,7 +178,7 @@ public class HistoryChartView extends View {
         int first = (int) Math.floor(scrollPx / barW);
         float off = scrollPx - first * barW;
         float gap = Math.max(4f, barW * 0.15f);
-        float cornerR = Math.min(8f, (barW - gap * 2) / 2f);
+        float cornerR = Math.min(Math.min(8f, ModTheme.dimen(getContext(), com.ironpulse.R.attr.radiusCard)), (barW - gap * 2) / 2f);
 
         canvas.save();
         canvas.clipRect(padL, 0, w - padR, h);

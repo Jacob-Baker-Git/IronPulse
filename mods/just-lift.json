@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "just-lift",
+  "name": "Just Lift",
+  "author": "OpenSource Gyms",
+  "version": "1.0",
+  "description": "Only what you need in the gym: your exercises first, the week below, and three tabs without names.",
+  "style": {
+    "font": "condensed",
+    "spacing": "roomy",
+    "headline": "plain",
+    "barNames": "hide"
+  },
+  "tabs": ["today", "progress", "prs"],
+  "pages": {
+    "today": ["exercises", "week"],
+    "progress": ["calendar", "lift"],
+    "food": ["quickadd", "log"]
+  }
+}

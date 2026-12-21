@@ -2,8 +2,6 @@ package com.ironpulse.data;
 
 import static org.junit.Assert.*;
 
-import com.ironpulse.model.ExerciseData;
-import com.ironpulse.model.Food;
 import com.ironpulse.model.Mod;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -23,38 +21,52 @@ public class ModFileTest {
         fail("Accepted: " + json);
     }
 
-    private static String exercise(String fields) {
-        return mod("ab", "\"workouts\":[{\"name\":\"W\",\"exercises\":[{" + fields + "}]}]");
+    private static List<Mod> on(String... sections) throws Exception {
+        List<Mod> mods = new ArrayList<>();
+        for (int i = 0; i < sections.length; i++) ModFile.install(mods, ModFile.parse(mod("mod" + i, sections[i])));
+        return mods;
     }
 
     @Test public void examplesInTheRepoLoad() throws Exception {
         File dir = new File("../mods");
         File[] files = dir.listFiles((d, n) -> n.endsWith(".json"));
         assertNotNull(dir.getAbsolutePath(), files);
-        assertTrue(files.length >= 2);
+        assertTrue(files.length >= 4);
         for (File f : files) {
             Mod m = ModFile.parse(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
             assertEquals(f.getName(), m.id + ".json");
         }
     }
 
+    @Test public void theGuideListsEveryOption() throws Exception {
+        String guide = new String(Files.readAllBytes(new File("../docs/MODS.md").toPath()), StandardCharsets.UTF_8);
+        Set<String> words = new TreeSet<>(ModFile.FEATURES);
+        for (Map.Entry<String, List<String>> e : ModFile.STYLES.entrySet()) { words.add(e.getKey()); words.addAll(e.getValue()); }
+        for (Map.Entry<String, List<String>> e : ModFile.PAGES.entrySet()) { words.add(e.getKey()); words.addAll(e.getValue()); }
+        for (String w : words) assertTrue("docs/MODS.md is missing " + w, guide.contains("`" + w + "`"));
+    }
+
     @Test public void refusesThingsThatArentMods() {
         for (String s : new String[]{"", "null", "hello", "[]", "{}", "{\"format\":1", "{\"format\":\"x\"}"}) refused(s);
         refused(mod("ab", THEME).replace("\"format\":1", "\"format\":2")); // from a newer app
         refused(mod("../etc", THEME)); // the id becomes a file name
-        refused(mod("ab", "\"foods\":[]")); // changes nothing
+        refused(mod("ab", "\"style\":{}")); // changes nothing
     }
 
-    @Test public void refusesBadContent() {
-        refused(mod("ab", "\"foods\":[null]"));
-        refused(mod("ab", "\"foods\":[{\"cals\":1}]"));
-        refused(mod("ab", "\"foods\":[{\"name\":\"x\",\"cals\":NaN}]"));
-        refused(mod("ab", "\"foods\":[{\"name\":\"x\",\"cals\":-5}]"));
-        refused(mod("ab", "\"workouts\":[{\"name\":\"W\"}]"));
+    @Test public void refusesUnknownOrBrokenChoices() {
+        refused(mod("ab", "\"style\":{\"font\":\"wingdings\"}"));
+        refused(mod("ab", "\"style\":{\"font\":null}"));
+        refused(mod("ab", "\"style\":{\"gravity\":\"off\"}"));
+        refused(mod("ab", "\"tabs\":[]"));
+        refused(mod("ab", "\"tabs\":[\"today\",\"today\"]"));
+        refused(mod("ab", "\"tabs\":[\"settings\"]"));
+        refused(mod("ab", "\"tabs\":[null]"));
         refused(mod("ab", "\"labels\":{\"today\":null}"));
         refused(mod("ab", "\"labels\":{\"today\":\"A name far too long for a tab\"}"));
-        refused(exercise("\"name\":\"Squat\",\"sets\":0,\"reps\":5,\"restSeconds\":60"));
-        refused(exercise("\"name\":\"Squat\",\"sets\":3,\"reps\":5,\"restSeconds\":60,\"weightKg\":1e9"));
+        refused(mod("ab", "\"icons\":{\"today\":\"not an icon\"}"));
+        refused(mod("ab", "\"pages\":{\"today\":null}"));
+        refused(mod("ab", "\"pages\":{\"today\":[\"rings\"]}")); // belongs to another page
+        refused(mod("ab", "\"pages\":{\"nowhere\":[\"week\"]}"));
     }
 
     @Test public void refusesUnreadableThemes() {
@@ -71,52 +83,44 @@ public class ModFileTest {
         assertEquals(0xFFF4F5F7, ModFile.colours(m.theme, false)[0]);
     }
 
-    @Test public void newestSwitchedOnModWins() throws Exception {
-        List<Mod> mods = new ArrayList<>();
-        Mod a = ModFile.parse(mod("aa", THEME + ",\"labels\":{\"today\":\"A\"}"));
-        Mod b = ModFile.parse(mod("bb", THEME + ",\"labels\":{\"today\":\"B\"}"));
-        assertEquals("Today", ModFile.label(mods, "today", "Today"));
-        ModFile.install(mods, a);
-        ModFile.install(mods, b);
-        assertSame(b, ModFile.themeMod(mods));
+    @Test public void withoutModsNothingChanges() {
+        List<Mod> none = Collections.emptyList();
+        assertNull(ModFile.themeMod(none));
+        assertNull(ModFile.tabsMod(none));
+        assertNull(ModFile.icon(none, "today"));
+        assertEquals("Today", ModFile.label(none, "today", "Today"));
+        assertEquals("default", ModFile.style(none, "font"));
+        for (String page : ModFile.PAGES.keySet()) assertEquals(ModFile.PAGES.get(page), ModFile.sections(none, page));
+    }
+
+    @Test public void modsCombineAndTheNewestSwitchedOnWins() throws Exception {
+        List<Mod> mods = on("\"style\":{\"font\":\"mono\",\"corners\":\"round\"},\"labels\":{\"today\":\"A\"}",
+                "\"style\":{\"font\":\"serif\"},\"labels\":{\"today\":\"B\"}");
+        Mod first = mods.get(0), second = mods.get(1);
+        assertEquals("serif", ModFile.style(mods, "font"));
+        assertEquals("round", ModFile.style(mods, "corners")); // only the first sets it
         assertEquals("B", ModFile.label(mods, "today", "Today"));
-        ModFile.setEnabled(mods, b, false);
-        assertSame(a, ModFile.themeMod(mods));
-        ModFile.setEnabled(mods, b, true);
-        ModFile.setEnabled(mods, a, true);
-        assertSame(a, ModFile.themeMod(mods));
-        ModFile.install(mods, ModFile.parse(mod("aa", THEME))); // update, not a second copy
+        ModFile.setEnabled(mods, second, false);
+        assertEquals("mono", ModFile.style(mods, "font"));
+        ModFile.setEnabled(mods, second, true);
+        ModFile.setEnabled(mods, first, true);
+        assertEquals("mono", ModFile.style(mods, "font"));
+        ModFile.install(mods, ModFile.parse(mod("mod0", THEME))); // an update, not a second copy
         assertEquals(2, mods.size());
+        assertEquals("serif", ModFile.style(mods, "font"));
     }
 
-    @Test public void workoutsBecomeTemplatesOnlyWhileOn() throws Exception {
-        List<Mod> mods = new ArrayList<>();
-        Mod m = ModFile.parse(exercise("\"name\":\"Row|DB\",\"weightKg\":22.5,\"sets\":3,\"reps\":8,\"restSeconds\":60"));
-        ModFile.install(mods, m);
-        assertEquals(Arrays.asList("W", "Row/DB|22.5|3x8|60"), ModFile.templates(mods).get(0));
-        ModFile.setEnabled(mods, m, false);
-        assertTrue(ModFile.templates(mods).isEmpty());
+    @Test public void sectionsYouNeedCantBeHidden() throws Exception {
+        List<Mod> mods = on("\"pages\":{\"today\":[\"week\"],\"food\":[\"log\",\"rings\"],\"progress\":[\"calendar\"]}");
+        assertEquals(Arrays.asList("week", "exercises"), ModFile.sections(mods, "today"));
+        assertEquals(Arrays.asList("log", "rings", "quickadd"), ModFile.sections(mods, "food"));
+        assertEquals(Collections.singletonList("calendar"), ModFile.sections(mods, "progress"));
     }
 
-    @Test public void savedWorkoutsSurviveSharing() throws Exception {
-        List<List<String>> saved = Arrays.asList(Arrays.asList("Push", "Bench Press|62.5|4x6|180", "Dips||3x10|90"));
-        Mod shared = ModFile.fromSaved("My Push!", "Sam", saved, Arrays.asList(new Food("Oats", 150, 5, 27, 3)));
-        shared.enabled = true;
-        String json = ModFile.toJson(shared);
-        assertFalse(json.contains("enabled"));
-        Mod back = ModFile.parse(json);
-        assertEquals("my-push-sam", back.id);
-        assertEquals("2 things", "1 workout, 1 food", ModFile.contents(back));
-        ModFile.install(new ArrayList<>(), back);
-        List<String> t = ModFile.templates(Collections.singletonList(back)).get(0);
-        String[] p = t.get(1).split("\\|"), dips = t.get(2).split("\\|");
-        assertEquals(62.5, new ExerciseData(p[0], p[1], p[2], 0).getWeightKg(), 0);
-        assertTrue(new ExerciseData(dips[0], dips[1], dips[2], 0).isBodyweight());
-        assertEquals("Oats", ModFile.foods(Collections.singletonList(back)).get(0).getName());
-    }
-
-    @Test public void sharingNeedsAName() {
-        try { ModFile.fromSaved("  ", "", new ArrayList<>(), Arrays.asList(new Food("Oats", 1, 1, 1, 1))); fail(); }
-        catch (ModFile.BadMod expected) {}
+    @Test public void sharedFileLeavesOutTheSwitch() throws Exception {
+        Mod m = on(THEME).get(0);
+        assertTrue(m.enabled);
+        assertFalse(ModFile.toJson(m).contains("enabled"));
+        assertEquals("mod0", ModFile.parse(ModFile.toJson(m)).id);
     }
 }

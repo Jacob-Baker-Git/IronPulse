@@ -33,10 +33,13 @@ device settings.
 
 ## Mods
 
-Mods are files you choose to add. They contain settings and content, not code,
-and can't read or send your data. If you use "Share my workouts & foods as a
-mod", the file contains your saved workout templates, saved foods and the name
-you type in. **You** choose where to send it.
+Mods are files you choose to add. They change how the app looks, contain no
+code, and can't read or send your data.
+
+## Sharing workouts
+
+"Share my templates" makes a file with your saved workout templates and nothing
+else. **You** choose where to send it.
 
 ## Notifications
 

@@ -171,6 +171,7 @@ class SettingsTab {
                 });
                 r.addView(handle);
                 ImageView ic = icon(f.icon, host.themeColor(R.attr.colorTextPrimary));
+                ic.setImageDrawable(Features.icon(host.requireContext(), host.repo, f));
                 ((LinearLayout.LayoutParams) ic.getLayoutParams()).leftMargin = host.dp(14);
                 r.addView(ic);
                 TextView l = label(Features.label(host.repo, f));

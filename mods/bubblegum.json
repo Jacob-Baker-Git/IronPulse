@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "bubblegum",
+  "name": "Bubblegum",
+  "author": "OpenSource Gyms",
+  "version": "1.0",
+  "description": "Pink, round and friendly, with emoji tabs along the top. Made for light mode.",
+  "theme": {
+    "accent": "#FF6FB5",
+    "dark": { "background": "#1A0F17", "card": "#2A1825", "panel": "#3A2333", "field": "#211320", "mutedText": "#B08AA3", "border": "#4A2D41" },
+    "light": { "background": "#FFF1F8", "panel": "#FFE0F0", "field": "#FFE8F4", "text": "#3A1A2E", "mutedText": "#8A5A76", "border": "#F5BBD9" }
+  },
+  "style": {
+    "font": "casual",
+    "corners": "round",
+    "headline": "solid",
+    "barPosition": "top"
+  },
+  "icons": { "today": "💪", "progress": "📈", "food": "🍓", "body": "⚖️", "cardio": "🏃", "prs": "🏆", "awards": "🎀", "check": "✅", "mods": "🎨" }
+}

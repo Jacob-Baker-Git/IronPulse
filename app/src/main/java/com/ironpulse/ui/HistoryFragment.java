@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.ironpulse.R;
 import com.ironpulse.data.AppRepository;
+import com.ironpulse.data.ModFile;
 import com.ironpulse.data.Units;
 import com.ironpulse.model.*;
 import java.time.LocalDate;
@@ -35,6 +36,10 @@ public class HistoryFragment extends Fragment {
         volBtn    = v.findViewById(R.id.metric_volume);
         e1rmBtn   = v.findViewById(R.id.metric_e1rm);
         chartEmpty = v.findViewById(R.id.chart_empty);
+        Map<String, View[]> sections = new LinkedHashMap<>();
+        sections.put("lift", new View[]{v.findViewById(R.id.lift_row), v.findViewById(R.id.metric_row), chartView, chartEmpty});
+        sections.put("calendar", new View[]{v.findViewById(R.id.calendar_title), heatmap});
+        ModTheme.arrange((ViewGroup) heatmap.getParent(), ModFile.sections(repo.mods, "progress"), sections);
         if (chartView != null) {
             android.util.TypedValue tv2 = new android.util.TypedValue();
             requireContext().getTheme().resolveAttribute(R.attr.colorCardBg, tv2, true);
@@ -73,9 +78,9 @@ public class HistoryFragment extends Fragment {
         requireContext().getTheme().resolveAttribute(R.attr.colorTextMuted, tv2, true);
         int muted = tv2.data;
         volBtn.setTextColor(metric == 0 ? accent : muted);
-        volBtn.setTypeface(null, metric == 0 ? Typeface.BOLD : Typeface.NORMAL);
+        volBtn.setTypeface(volBtn.getTypeface(), metric == 0 ? Typeface.BOLD : Typeface.NORMAL);
         e1rmBtn.setTextColor(metric == 1 ? accent : muted);
-        e1rmBtn.setTypeface(null, metric == 1 ? Typeface.BOLD : Typeface.NORMAL);
+        e1rmBtn.setTypeface(e1rmBtn.getTypeface(), metric == 1 ? Typeface.BOLD : Typeface.NORMAL);
     }
 
     private void buildSpinner() {

@@ -15,6 +15,7 @@ import com.ironpulse.R;
 import com.ironpulse.data.AppRepository;
 import com.ironpulse.data.ModFile;
 import com.ironpulse.data.Units;
+import com.ironpulse.data.WorkoutFile;
 import com.ironpulse.model.ExerciseData;
 
 import java.time.*;
@@ -41,6 +42,10 @@ public class WorkoutFragment extends Fragment {
     private ExerciseAdapter adapter;
     private ItemTouchHelper touchHelper;
 
+    private final androidx.activity.result.ActivityResultLauncher<String[]> templatePicker =
+        registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+            uri -> { if (uri != null) addTemplates(uri); });
+
     @Nullable @Override
     public View onCreateView(@NonNull LayoutInflater inf, @Nullable ViewGroup parent, @Nullable Bundle state) {
         repo = AppRepository.get(requireContext());
@@ -55,6 +60,13 @@ public class WorkoutFragment extends Fragment {
         exerciseRecycler = v.findViewById(R.id.exercise_recycler);
         fab              = v.findViewById(R.id.fab_add);
         menuBtn          = v.findViewById(R.id.btn_menu);
+
+        Map<String, View[]> sections = new LinkedHashMap<>();
+        sections.put("headline", new View[]{v.findViewById(R.id.hero)});
+        sections.put("week", new View[]{weekRow});
+        sections.put("exercises", new View[]{emptyText, exerciseRecycler});
+        ModTheme.arrange((ViewGroup) weekRow.getParent(), ModFile.sections(repo.mods, "today"), sections);
+        ModTheme.keepOnList(fab, exerciseRecycler);
 
         adapter = new ExerciseAdapter();
         exerciseRecycler.setLayoutManager(new LinearLayoutManager(getContext()));
@@ -164,10 +176,10 @@ public class WorkoutFragment extends Fragment {
         if (d.equals(selectedDate)) {
             num.setBackgroundResource(R.drawable.sel_day_bg);
             num.setTextColor(getColor(R.color.on_accent));
-            num.setTypeface(null, Typeface.BOLD);
+            num.setTypeface(num.getTypeface(), Typeface.BOLD);
         } else {
             num.setTextColor(d.equals(today) ? getColor(R.color.accent) : themeColor(R.attr.colorTextPrimary));
-            if (d.equals(today)) num.setTypeface(null, Typeface.BOLD);
+            if (d.equals(today)) num.setTypeface(num.getTypeface(), Typeface.BOLD);
             if (d.isBefore(today)) num.setAlpha(0.55f);
         }
         cell.addView(num);
@@ -567,76 +579,69 @@ public class WorkoutFragment extends Fragment {
             {"Bro Split – Legs & Shoulders","Squat|80|4x6|180","Leg Press|120|3x12|90","Leg Curl|40|3x12|60","Overhead Press|42|4x8|150","Lateral Raise|8|4x15|45"},
         };
 
-        // Build combined list: built-ins + custom + save option
         List<String> names = new ArrayList<>();
-        for (String[] t : BUILTIN) names.add(t[0]);
-        for (List<String> c : repo.customSplits) names.add("★ " + c.get(0));
-        List<List<String>> modSplits = ModFile.templates(repo.mods);
-        for (List<String> m : modSplits) names.add("◆ " + m.get(0));
-        if (!repo.customSplits.isEmpty()) names.add("✕ Delete a custom template…");
-        names.add("+ Save today's exercises as template…");
-
+        List<Runnable> actions = new ArrayList<>();
+        for (String[] t : BUILTIN) { names.add(t[0]); actions.add(() -> loadTemplate(Arrays.asList(t))); }
+        for (List<String> t : repo.customSplits) { names.add("★ " + t.get(0)); actions.add(() -> loadTemplate(t)); }
+        names.add("+ Save today's exercises as template…"); actions.add(this::saveCurrentAsTemplate);
+        names.add("+ Add templates from a file…"); actions.add(() -> templatePicker.launch(new String[]{"*/*"}));
+        if (!repo.customSplits.isEmpty()) {
+            names.add("↗ Share my templates…"); actions.add(this::shareTemplates);
+            names.add("✕ Delete a custom template…"); actions.add(this::showDeleteTemplate);
+        }
         new AlertDialog.Builder(requireContext()).setTitle("Choose Template")
-            .setItems(names.toArray(new String[0]), (d, which) -> {
-                int builtinCount = BUILTIN.length;
-                int customCount  = repo.customSplits.size();
-                int listed = builtinCount + customCount + modSplits.size();
-                int saveIdx = listed + (customCount > 0 ? 1 : 0);
-                int deleteIdx = customCount > 0 ? listed : -1;
-
-                if (which == saveIdx) {
-                    saveCurrentAsTemplate();
-                    return;
-                }
-                if (which == deleteIdx) {
-                    String[] customNames = repo.customSplits.stream()
-                            .map(c -> c.get(0)).toArray(String[]::new);
-                    new AlertDialog.Builder(requireContext()).setTitle("Delete Custom Template")
-                        .setItems(customNames, (d2, i) -> {
-                            repo.customSplits.remove(i);
-                            repo.saveAsync();
-                            Toast.makeText(requireContext(), "Deleted", Toast.LENGTH_SHORT).show();
-                        }).show();
-                    return;
-                }
-
-                // Load template (built-in, custom or from a mod)
-                Runnable load;
-                if (which < builtinCount) {
-                    String[] t = BUILTIN[which];
-                    load = () -> {
-                        for (int i = 1; i < t.length; i++) {
-                            String[] p = t[i].split("\\|");
-                            repo.exercises.add(new ExerciseData(p[0], p[1], p[2], Integer.parseInt(p[3]), selectedDate));
-                        }
-                        repo.saveAsync(); refreshDateStrip(); refreshExercises();
-                    };
-                } else {
-                    int i0 = which - builtinCount;
-                    List<String> custom = i0 < customCount ? repo.customSplits.get(i0) : modSplits.get(i0 - customCount);
-                    load = () -> {
-                        for (int i = 1; i < custom.size(); i++) {
-                            String[] p = custom.get(i).split("\\|");
-                            if (p.length < 4) continue;
-                            repo.exercises.add(new ExerciseData(p[0], p[1], p[2], pi(p[3], 90), selectedDate));
-                        }
-                        repo.saveAsync(); refreshDateStrip(); refreshExercises();
-                    };
-                }
-
-                List<ExerciseData> existing = repo.getExercisesForDate(selectedDate);
-                if (!existing.isEmpty()) {
-                    new AlertDialog.Builder(requireContext())
-                        .setMessage(selectedDate.getDayOfWeek()
-                                .getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-                                + " already has " + existing.size() + " exercise(s). Add on top?")
-                        .setPositiveButton("Yes", (d2, w) -> load.run())
-                        .setNegativeButton("No", null).show();
-                } else {
-                    load.run();
-                }
-            })
+            .setItems(names.toArray(new String[0]), (d, which) -> actions.get(which).run())
             .show();
+    }
+
+    /** Adds a template's exercises to the selected day, asking first if it isn't empty. */
+    private void loadTemplate(List<String> template) {
+        Runnable load = () -> {
+            for (String line : template.subList(1, template.size())) {
+                String[] p = line.split("\\|");
+                if (p.length < 4) continue;
+                repo.exercises.add(new ExerciseData(p[0], p[1], p[2], pi(p[3], 90), selectedDate));
+            }
+            repo.saveAsync(); refreshDateStrip(); refreshExercises();
+        };
+        int existing = repo.getExercisesForDate(selectedDate).size();
+        if (existing == 0) { load.run(); return; }
+        new AlertDialog.Builder(requireContext())
+            .setMessage(selectedDate.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+                    + " already has " + existing + " exercise(s). Add on top?")
+            .setPositiveButton("Yes", (d, w) -> load.run())
+            .setNegativeButton("No", null).show();
+    }
+
+    private void showDeleteTemplate() {
+        String[] names = repo.customSplits.stream().map(c -> c.get(0)).toArray(String[]::new);
+        new AlertDialog.Builder(requireContext()).setTitle("Delete Custom Template")
+            .setItems(names, (d, i) -> {
+                repo.customSplits.remove(i);
+                repo.saveAsync();
+                Toast.makeText(requireContext(), "Deleted", Toast.LENGTH_SHORT).show();
+            }).show();
+    }
+
+    private void shareTemplates() {
+        try {
+            SharedFiles.shareJson(requireContext(), "workouts.json", WorkoutFile.toJson(repo.customSplits), "Share templates");
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), "Share failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void addTemplates(android.net.Uri uri) {
+        List<List<String>> found;
+        try { found = WorkoutFile.parse(SharedFiles.read(requireContext(), uri)); }
+        catch (WorkoutFile.BadFile e) { Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_LONG).show(); return; }
+        catch (Exception e) { Toast.makeText(requireContext(), "The file couldn't be opened.", Toast.LENGTH_LONG).show(); return; }
+        found.removeAll(repo.customSplits); // already have these
+        repo.customSplits.addAll(found);
+        repo.saveAsync();
+        Toast.makeText(requireContext(), found.isEmpty() ? "You already have these templates"
+                : "Added " + found.size() + " template" + (found.size() == 1 ? "" : "s") + ". Find them under ⋮ → Templates",
+                Toast.LENGTH_LONG).show();
     }
 
     private void saveCurrentAsTemplate() {

@@ -11,11 +11,11 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="64dp"
+        android:minHeight="?attr/itemMinHeight"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingTop="10dp"
-        android:paddingBottom="10dp">
+        android:paddingTop="?attr/spaceItem"
+        android:paddingBottom="?attr/spaceItem">
 
         <ImageView
             android:id="@+id/drag_handle"

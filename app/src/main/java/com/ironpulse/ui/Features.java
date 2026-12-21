@@ -1,5 +1,7 @@
 package com.ironpulse.ui;
 
+import android.content.Context;
+import android.graphics.drawable.Drawable;
 import androidx.fragment.app.Fragment;
 import com.ironpulse.R;
 import com.ironpulse.data.AppRepository;
@@ -9,7 +11,7 @@ import java.util.List;
 
 /**
  * Every feature the app has, in one list. The bottom bar, the ••• page and the
- * Settings bar editor all read from here, so adding a feature means one line.
+ * Settings bar editor all read from here. A new feature also goes in ModFile.FEATURES.
  */
 final class Features {
     static final String ALL_ID = "all", SETTINGS_ID = "settings";
@@ -40,6 +42,12 @@ final class Features {
 
     /** The feature's name, unless a mod has renamed it. */
     static String label(AppRepository repo, Feature f) { return ModFile.label(repo.mods, f.id, f.label); }
+
+    /** The feature's icon, unless a mod has swapped it. */
+    static Drawable icon(Context c, AppRepository repo, Feature f) {
+        String glyph = ModFile.icon(repo.mods, f.id);
+        return glyph != null ? new GlyphDrawable(glyph) : c.getDrawable(f.icon);
+    }
 
     static Fragment create(String id) {
         switch (id) {
