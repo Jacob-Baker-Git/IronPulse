@@ -32,8 +32,8 @@ themselves, or through Android's own system backup if the user has it turned on.
 Java 17 · Android Gradle Plugin 8.2.2 · compileSdk/targetSdk 36 · minSdk 26
 Material Components 1.11 · RecyclerView · Gson 2.10.1 · JUnit 4.13.2
 
-No dependency injection framework, no charting library, no Room. 44 classes,
-~6,000 lines.
+No dependency injection framework, no charting library, no Room. 54 Java files,
+~7,700 lines.
 
 ## Architecture
 
