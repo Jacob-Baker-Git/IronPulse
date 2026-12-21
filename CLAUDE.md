@@ -53,5 +53,6 @@ accounts, no third-party SDKs: keep it that way. README.md has the architecture.
   so it shows the normal colours. That's the simulator, not a bug. Try themes on a phone.
 - Next: the mod website, using the format in docs/MODS.md. Suggested, not agreed:
   GPL-3.0 as the licence; an account to upload mods but not to download them.
-- openGym (github.com/DuarteSantos8/openGym) is a similar open-source project. The owner may also have other feature ideas. Suggested, not agreed:
+- openGym (github.com/DuarteSantos8/openGym) is a similar open-source project.
+- The owner may also have other feature ideas. Suggested, not agreed:
   progression suggestions ("you hit 3×8 at 60 kg last time, try 62.5").
